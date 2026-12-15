@@ -1,8 +1,8 @@
 # Milestone 1 — Fix Verification Report
 
 Date: 2026-12-15
-Scope: Five approved M1 fixes from `docs/OLD_LOG1.md` … `docs/OLD_LOG5.md`.
-Result: **All five fixes verified.** Two additional Settings defects were found during verification and logged as `docs/LOG6.md` and `docs/LOG7.md`; they remain open pending approval and were not fixed.
+Scope: Five approved M1 fixes from `docs/OLD_LOG1.md` … `docs/OLD_LOG5.md`, plus approved follow-up fixes for `docs/LOG6.md` and `docs/LOG7.md`.
+Result: **All five original fixes and both follow-up fixes (LOG6, LOG7) verified.** LOG6 and LOG7 were discovered during the original verification pass, then approved, fixed, and re-verified (see [Follow-up fixes](#follow-up-fixes--log6-and-log7-approved-and-verified)).
 
 ## Environment and baseline
 
@@ -14,9 +14,9 @@ Result: **All five fixes verified.** Two additional Settings defects were found 
 | Primary display | 1920×1080 @ 60 Hz, 150% scaling (system DPI 144), restored at end |
 | Profile after verification | `default`: Dark / Auto / accent `#FFFFFFFF` / solid wallpaper `#FF0B0B0C` |
 | Build check | `dotnet build PrismBolt.sln -c Debug -m:1 --nologo` → **0 warnings, 0 errors** |
-| Test check | `dotnet test tests\PrismBolt.Tests\PrismBolt.Tests.csproj -c Debug -m:1 --nologo --no-build` → **91 passed, 0 failed, 0 skipped** (866 ms; re-run after documentation) |
+| Test check | `dotnet test tests\PrismBolt.Tests\PrismBolt.Tests.csproj -c Debug -m:1 --nologo --no-build` → **91 passed, 0 failed, 0 skipped** (904 ms; re-run after LOG6/LOG7 fixes) |
 
-All UI Automation checks and screenshots were taken from the built `PrismBolt.exe` launched against the `default` profile. Every test session was closed cleanly; the final log line is `[pid:11876] PrismBolt exiting (code 0)` in `%LocalAppData%\PrismBolt\logs\app-2026-12-15.log`. No PrismBolt process is running.
+All UI Automation checks and screenshots were taken from the built `PrismBolt.exe` launched against the `default` profile. Every test session was closed cleanly; the final log line is `[pid:10628] PrismBolt exiting (code 0)` in `%LocalAppData%\PrismBolt\logs\app-2026-12-15.log`. No PrismBolt process is running.
 
 Screenshots referenced below are copied under `docs/evidence/m1/`.
 
@@ -29,6 +29,8 @@ Screenshots referenced below are copied under `docs/evidence/m1/`.
 | LOG3 — Windows 10 legacy Acrylic washes out content | Yes on Windows 10; Windows 11 path unverified | `Window backdrop applied: None`; Light/red-wallpaper pixel samples match solid rendering; updated Settings hint |
 | LOG4 — Icon buttons and home cards lack accessible names | Yes, with slider/ScrollBar template-internal exclusion disclosed below | UIA dumps for main chrome, home cards, tabs, Settings; Maximize↔Restore name change; Example Domain tab/document |
 | LOG5 — Home brand overlaps scrolling content | Yes | Brand inside `ScrollViewer`; scroll deltas; brand scrolls off-screen with content at 50–55% |
+| LOG6 — Settings selected tab jumps to bottom (follow-up) | Yes | Fixed tab order/Y across all seven selections; keyboard `Ctrl+Tab`; `log6-fixed-tabs-initial.png` |
+| LOG7 — Record-backed Settings combos show raw record text (follow-up) | Yes | Selection boxes + UIA names show labels for all five combos and font; keyboard selection and dropdown items checked; `log7-fixed-*.png` |
 
 ---
 
@@ -155,7 +157,7 @@ Screenshots referenced below are copied under `docs/evidence/m1/`.
   - document accessible name `Example Domain`
 - **Settings**: tabs (`Appearance` … `About`), combo boxes (`Color mode`, `Backdrop`, `Interface font`, etc.), toggles, sliders (e.g. `Sidebar width`), text fields (`Accent color`, etc.), color swatch buttons (e.g. `White`, `Silver` …), and footer buttons (`Save`, `Cancel`, `Close`) all expose names.
 - **Audit caveat — Slider template internals**: after excluding ScrollBar template internals (as in the original audit), the only unnamed non-scrollbar controls are **6 unnamed `RepeatButton`s and 3 unnamed `Thumb`s** inside the templates of the three named, non-focusable `Slider` controls (e.g. `Sidebar width` Slider rect `1129,447 390×39`, children `RepeatButton name='' class='RepeatButton' focusable=False`, second `RepeatButton name=''`, `Thumb name='' class='Thumb' focusable=False`; 2 RepeatButtons + 1 Thumb per slider × 3 sliders). These are template internals of a named Slider, not separately focusable tab stops, and are treated like ScrollBar template internals for this audit. This exclusion is explicitly disclosed; names can be added to the slider internals later if desired.
-- **New Settings defects found while auditing**: LOG6 (selected tab jumps to bottom, unstable order) and LOG7 (record-backed ComboBox selected text exposes raw `SettingOption { ... }` text) — logged, not fixed.
+- **New Settings defects found while auditing**: LOG6 (selected tab jumps to bottom, unstable order) and LOG7 (record-backed ComboBox selected text exposes raw `SettingOption { ... }` text) — logged, approved, fixed, and verified; see [Follow-up fixes](#follow-up-fixes--log6-and-log7-approved-and-verified).
 
 **Screenshots**
 
@@ -187,28 +189,40 @@ Screenshots referenced below are copied under `docs/evidence/m1/`.
 
 ---
 
-## New findings logged (not fixed)
+## Follow-up fixes — LOG6 and LOG7 (approved and verified)
 
-These surfaced during the Settings/accessibility verification pass and are identical to the user-facing defects observed at runtime:
+Both defects surfaced during the Settings/accessibility verification pass, were logged as open issues, then approved by the user, fixed, and re-verified on 2026-12-15. Originals are archived as `docs/OLD_LOG6.md` and `docs/OLD_LOG7.md`; resolved logs are `docs/LOG6.md` and `docs/LOG7.md`.
 
-| Log | Issue | Status |
-|---|---|---|
-| `docs/LOG6.md` | Settings selected tab always jumps to the bottom of the tab strip; tab order changes on each selection. | **Open** — awaiting approval to fix |
-| `docs/LOG7.md` | Five record-backed Settings ComboBoxes display raw `SettingOption { Value = …, Label = … }` text (clipped) instead of labels, including in UI Automation names. | **Open** — awaiting approval to fix |
+| Log | Issue | Resolution | Status |
+|---|---|---|---|
+| `docs/LOG6.md` | Settings selected tab always jumped to the bottom of the tab strip; tab order changed on each selection. | `SettingsTabControlStyle` in `src/PrismBolt.App/Themes/Controls.xaml` now hosts headers in a vertical `StackPanel IsItemsHost="True"` instead of `TabPanel` (which reorders around the selected header); `SettingsTabItemStyle` sets `HorizontalAlignment="Left"`. | **Fixed — verified** |
+| `docs/LOG7.md` | Five record-backed Settings ComboBoxes displayed raw `SettingOption { Value = …, Label = … }` text (clipped), including in UIA names. | Added `ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}"` to the `SelectedContent` presenter in `SettingsComboBoxStyle` (so `DisplayMemberPath="Label"` applies in the closed selection box), and `SettingOption<T>.ToString()` now returns `Label` for automation peers/fallback text. | **Fixed — verified** |
 
-Relevant screenshots: `docs/evidence/m1/log6-tab-order-appearance.png`, `log6-tab-order-layout.png`, `log7-combo-raw.png`.
+**LOG6 verification**
+
+- Fixed header coordinates at 1920×1080 @150%: Appearance `y=99`, Layout `y=159`, Home `y=219`, Search `y=279`, Privacy `y=339`, Behavior `y=399`, About `y=459` (all `x=339 252×54` UIA bounds including template hit area).
+- Selecting each of the seven tabs via UIA `SelectionItemPattern` kept the order `Appearance,Layout,Home,Search,Privacy,Behavior,About` and every Y coordinate unchanged (`moved=[]`); selected state always matched the requested tab.
+- Keyboard `Ctrl+Tab` from the focused Appearance tab selected Layout while headers stayed fixed.
+- Screenshot: `docs/evidence/m1/log6-fixed-tabs-initial.png` (before: `log6-tab-order-appearance.png`, `log6-tab-order-layout.png`).
+
+**LOG7 verification**
+
+- Visual selection boxes show `Dark`, `Automatic`, `Geist`, `Sidebar`, `Solid color`, `Google` with no raw record text.
+- UIA selected-child names: `Color mode` → `Dark`, `Backdrop` → `Automatic`, `Interface font` → `Geist`, `Tab placement` → `Sidebar`, `Wallpaper` → `Solid color`, `Search engine` → `Google`.
+- Focused `Color mode`, sent `Alt+Down`, `Down`, `Enter`: selection box and UIA name updated to `Light`; Cancel discarded the draft (persisted profile remained Dark / Auto).
+- Expanded `Color mode` dropdown exposes items `Dark`, `Light`, `Follow system`; popup screenshot confirms labels render correctly.
+- Screenshots: `docs/evidence/m1/log7-fixed-combos-appearance.png`, `log7-fixed-combo-light.png`, `log7-fixed-dropdown.png` (before: `log7-combo-raw.png`).
 
 ## Verification gaps and caveats (explicit)
 
 1. **Windows 11 Mica/Acrylic UI path** cannot be tested on this Windows 10 build 19045 machine; manual verification on Windows 11 is required. Windows 10 intentionally uses solid theme surfaces and logs `Window backdrop applied: None`.
 2. **Actual 1280×720 @ 150% display session** was not observed: after switching the display mode to 1280×720@60, the PrismBolt window still reported DPI 96 while system metrics reported 144. The 144-DPI scaling logic was verified at 1920×1080@150%, and small-work-area behavior via actual 1280×720 launch plus forced 837×464 / 829×456 DIP geometry at 96 DPI. Recommend a manual retest on a real 1280×720@150% session.
 3. **Slider template internals** (`6 RepeatButton` + `3 Thumb` children of three named, non-focusable `Slider`s) remain unnamed and are excluded from the accessible-name audit in the same manner as `ScrollBar` template internals; this is disclosed rather than hidden, and names can be added on request.
-4. **LOG6 and LOG7** remain open in Settings; they affect tab-strip stability and the display/accessible names of five ComboBoxes until approved and fixed.
 
 ## Final state
 
 - Profile restored to `default`: Dark / Auto / accent `#FFFFFFFF` / home wallpaper Solid `#FF0B0B0C`.
 - Display restored to 1920×1080 @ 60 Hz @ 150% (system DPI 144).
 - No PrismBolt process running.
-- Log tail: `[pid:11876] PrismBolt exiting (code 0)`.
-- Build and tests green (0 warnings / 0 errors; 91/91 tests passed).
+- Log tail: `[pid:10628] PrismBolt exiting (code 0)`.
+- Build and tests green (0 warnings / 0 errors; 91/91 tests passed after the LOG6/LOG7 fixes).

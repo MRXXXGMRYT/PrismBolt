@@ -1,6 +1,6 @@
 # LOG6 — Settings selected tab jumps to the bottom of the tab strip
 
-Status: **Open** (awaiting approval to fix)
+Status: **Fixed — verified** (2026-12-15; approved, fixed, and runtime-verified; original report archived as `docs/OLD_LOG6.md`)
 Severity: **Minor** (M1) — Settings navigation order changes on every selection; disorienting for mouse users and makes tab order unstable for keyboard and screen-reader navigation.
 Area: Settings window / `TabControl` template
 
@@ -68,8 +68,20 @@ Screenshots:
 - Preserve existing `AutomationProperties.Name` values on each tab and keyboard arrow navigation.
 - Add a regression check that selects every tab in turn and asserts the seven headers keep a constant Y order.
 
+## Resolution (verified)
+
+- **Root cause:** the custom `SettingsTabControlStyle` template hosted its headers in WPF's `TabPanel` inside a vertical left column. `TabPanel` positions headers around the selected item, so in this tall single-column arrangement the selected header was always arranged last (bottom).
+- **Fix:** `src/PrismBolt.App/Themes/Controls.xaml` now hosts the tab items in a vertical `StackPanel IsItemsHost="True"` in `SettingsTabControlStyle` (declaration order is never rearranged by selection) and sets `HorizontalAlignment="Left"` on `SettingsTabItemStyle` so headers stay aligned. Tab content host, `AutomationProperties.Name` per tab, and keyboard/selection behavior are unchanged.
+- **Verification (2026-12-15, 1920×1080 @ 150%, Windows 10 build 19045):**
+  - Tab order is fixed at all times: Appearance `y=99`, Layout `y=159`, Home `y=219`, Search `y=279`, Privacy `y=339`, Behavior `y=399`, About `y=459`.
+  - Selecting each of the seven tabs in turn via UIA `SelectionItemPattern` kept the exact same order and Y coordinates (`moved=[]` for every selection) and selected only the requested tab.
+  - Keyboard `Ctrl+Tab` from the focused Appearance tab selected Layout; its selected state updated while the header stayed at `y=159`.
+  - All 91 unit/integration tests pass; build has 0 warnings / 0 errors; Settings closed cleanly with exit code 0.
+- **Screenshot:** `docs/evidence/m1/log6-fixed-tabs-initial.png` (all seven tabs in order with Appearance selected at top).
+
 ## Evidence
 
-- UIA coordinates above.
-- `docs/evidence/m1/log6-tab-order-appearance.png`, `docs/evidence/m1/log6-tab-order-layout.png`.
-- Discovered during LOG4 Settings accessibility verification; not fixed under the five approved M1 fixes.
+- UIA coordinates above (defect capture) and Resolution section (fixed capture).
+- `docs/evidence/m1/log6-tab-order-appearance.png`, `docs/evidence/m1/log6-tab-order-layout.png` (before fix).
+- `docs/evidence/m1/log6-fixed-tabs-initial.png` (after fix).
+- Archived original report: `docs/OLD_LOG6.md`.

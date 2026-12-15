@@ -632,6 +632,7 @@
                                           IsHitTestVisible="False"
                                           Content="{TemplateBinding SelectionBoxItem}"
                                           ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                                          ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}"
                                           ContentStringFormat="{TemplateBinding SelectionBoxItemStringFormat}"
                                           TextElement.Foreground="{TemplateBinding Foreground}" />
                         <TextBlock x:Name="Arrow"
@@ -751,6 +752,7 @@
         <Setter Property="Width" Value="168" />
         <Setter Property="Height" Value="36" />
         <Setter Property="Margin" Value="0,0,0,4" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
         <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
@@ -800,10 +802,13 @@
                                 Background="{DynamicResource SurfaceAltBrush}"
                                 BorderBrush="{DynamicResource BorderBrush}"
                                 BorderThickness="0,0,1,0">
-                            <TabPanel IsItemsHost="True"
-                                      Margin="16,18,16,18"
-                                      VerticalAlignment="Top"
-                                      KeyboardNavigation.TabIndex="1" />
+                            <!-- StackPanel, not TabPanel: TabPanel reorders headers around the
+                                 selected item, which made the selected Settings tab jump to the
+                                 bottom of the vertical strip (LOG6). -->
+                            <StackPanel IsItemsHost="True"
+                                        Margin="16,18,16,18"
+                                        VerticalAlignment="Top"
+                                        KeyboardNavigation.TabIndex="1" />
                         </Border>
                         <ContentPresenter x:Name="PART_SelectedContentHost"
                                           Grid.Column="1"

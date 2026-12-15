@@ -11,7 +11,12 @@ using PrismBolt.Core.Services;
 
 namespace PrismBolt.App.ViewModels;
 
-public sealed record SettingOption<T>(T Value, string Label);
+public sealed record SettingOption<T>(T Value, string Label)
+{
+    // ComboBoxItem automation peers and other fallback text use ToString(); expose the
+    // user-facing label instead of the record dump (LOG7).
+    public override string ToString() => Label;
+}
 
 public sealed record AccentPreset(string Name, string Hex);
 

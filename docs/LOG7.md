@@ -1,6 +1,6 @@
 # LOG7 — Record-backed Settings combo boxes display raw record text
 
-Status: **Open** (awaiting approval to fix)
+Status: **Fixed — verified** (2026-12-15; approved, fixed, and runtime-verified; original report archived as `docs/OLD_LOG7.md`)
 Severity: **Minor** (M1) — five Settings dropdowns show developer-facing `SettingOption { ... }` text instead of their labels, truncated inside the 210–240 px selection boxes; accessible selected-item names are also polluted.
 Area: Settings window / `ComboBox` template and option model
 
@@ -63,8 +63,22 @@ Screenshot: `docs/evidence/m1/log7-combo-raw.png`.
 - Verify all five record-backed combos (plus `Interface font`) visually and via UIA selected-child names, and confirm dropdown item text and keyboard selection still work.
 - Add a regression test/check covering both closed-box display and accessible names.
 
+## Resolution (verified)
+
+- **Root cause:** `ItemsControl.DisplayMemberPath` is implemented internally as an `ItemTemplateSelector` (`DisplayMemberTemplateSelector`). WPF's default `ComboBox` template passes `ItemTemplateSelector` to its selection-box `ContentPresenter` via `ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}"`; the custom `SettingsComboBoxStyle` template omitted that binding, so the closed selection box fell back to the record's `ToString()`. ComboBox item/selection automation peers also surfaced the record `ToString()`.
+- **Fixes:**
+  - `src/PrismBolt.App/Themes/Controls.xaml`: added `ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}"` to the `SelectedContent` presenter in `SettingsComboBoxStyle`, so `DisplayMemberPath="Label"` applies to the closed selection box.
+  - `src/PrismBolt.App/ViewModels/SettingsViewModel.cs`: `SettingOption<T>` now overrides `ToString()` to return `Label`, so UI Automation selection/item names and any fallback text show the user-facing label instead of the record dump.
+- **Verification (2026-12-15, 1920×1080 @ 150%, Windows 10 build 19045):**
+  - Visual selection boxes show `Dark`, `Automatic`, `Geist`, `Sidebar`, `Solid color`, `Google` (no clipped/raw record text).
+  - UIA selected-item names now match: `Color mode` → `Dark`, `Backdrop` → `Automatic`, `Interface font` → `Geist`, `Tab placement` → `Sidebar`, `Wallpaper` → `Solid color`, `Search engine` → `Google`.
+  - Keyboard selection: focused `Color mode`, `Alt+Down`, `Down`, `Enter` changed the selection box and UIA name to `Light`; Cancel discarded the draft and the persisted profile remained Dark / Auto.
+  - Expanded `Color mode` dropdown lists accessible items `Dark`, `Light`, `Follow system`; screenshot confirms labels render correctly in the popup.
+  - All 91 unit/integration tests pass; build has 0 warnings / 0 errors; Settings closed cleanly with exit code 0.
+- **Screenshots:** `docs/evidence/m1/log7-fixed-combos-appearance.png`, `docs/evidence/m1/log7-fixed-combo-light.png`, `docs/evidence/m1/log7-fixed-dropdown.png`.
+
 ## Evidence
 
-- `docs/evidence/m1/log7-combo-raw.png`.
-- UIA selected-child names recorded above.
-- Discovered during LOG4 Settings accessibility verification; not fixed under the five approved M1 fixes.
+- `docs/evidence/m1/log7-combo-raw.png` (before fix), `log7-fixed-combos-appearance.png`, `log7-fixed-combo-light.png`, `log7-fixed-dropdown.png` (after fix).
+- UIA selected-child names and keyboard/dropdown checks recorded in Resolution.
+- Archived original report: `docs/OLD_LOG7.md`.
