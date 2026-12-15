@@ -1,0 +1,862 @@
+<Window x:Class="PrismBolt.App.Views.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+        xmlns:icons="clr-namespace:PrismBolt.App.Icons"
+        Title="PrismBolt Settings"
+        Width="860"
+        Height="700"
+        MinWidth="700"
+        MinHeight="420"
+        WindowStartupLocation="Manual"
+        WindowStyle="None"
+        ResizeMode="CanResize"
+        AllowsTransparency="False"
+        Background="{DynamicResource WindowBackgroundBrush}"
+        FontFamily="{DynamicResource UiFontFamily}"
+        Foreground="{DynamicResource TextPrimaryBrush}"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
+        TextOptions.TextFormattingMode="Display"
+        PreviewKeyDown="OnPreviewKeyDown">
+
+    <shell:WindowChrome.WindowChrome>
+        <shell:WindowChrome CaptionHeight="0"
+                            ResizeBorderThickness="6"
+                            GlassFrameThickness="0"
+                            CornerRadius="0"
+                            UseAeroCaptionButtons="False" />
+    </shell:WindowChrome.WindowChrome>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="36" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="64" />
+        </Grid.RowDefinitions>
+
+        <!-- Title bar -->
+        <Grid Grid.Row="0"
+              Background="{DynamicResource ChromeBackgroundBrush}"
+              MouseLeftButtonDown="OnTitleBarMouseDown">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Orientation="Horizontal"
+                        VerticalAlignment="Center"
+                        Margin="16,0,0,0"
+                        IsHitTestVisible="False">
+                <TextBlock Style="{StaticResource IconTextStyle}"
+                           FontSize="14"
+                           Foreground="{DynamicResource TextSecondaryBrush}"
+                           Text="{x:Static icons:LucideIcons.SlidersHorizontal}"
+                           Margin="0,0,9,0" />
+                <TextBlock Text="Settings"
+                           FontSize="12.5"
+                           FontWeight="SemiBold"
+                           VerticalAlignment="Center" />
+            </StackPanel>
+            <Button Grid.Column="1"
+                    AutomationProperties.Name="Close"
+                    Style="{StaticResource WindowCloseButtonStyle}"
+                    ToolTip="Close"
+                    Click="OnCloseClick">
+                <TextBlock Style="{StaticResource IconTextStyle}" FontSize="15" Text="{x:Static icons:LucideIcons.Close}" />
+            </Button>
+        </Grid>
+
+        <!-- Body -->
+        <TabControl Grid.Row="1" Style="{StaticResource SettingsTabControlStyle}">
+            <TabItem Style="{StaticResource SettingsTabItemStyle}"
+                     AutomationProperties.Name="Appearance">
+                <TabItem.Header>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource IconTextStyle}"
+                                   FontSize="15"
+                                   Text="{x:Static icons:LucideIcons.Palette}"
+                                   Margin="0,0,10,0"
+                                   Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=TabItem}}" />
+                        <TextBlock Text="Appearance"
+                                   VerticalAlignment="Center"
+                                   Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=TabItem}}" />
+                    </StackPanel>
+                </TabItem.Header>
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="0,0,16,24">
+                        <TextBlock Text="Appearance" Style="{StaticResource HeadingTextStyle}" FontSize="24" />
+                        <TextBlock Text="Theme, window material, and type."
+                                   Style="{StaticResource CaptionTextStyle}"
+                                   Margin="0,4,0,20" />
+
+                        <Border Style="{StaticResource SettingsCardStyle}">
+                            <StackPanel>
+                                <TextBlock Text="Theme" Style="{StaticResource SubheadingTextStyle}" />
+                                <TextBlock Text="Dark is the default. System follows the Windows app theme."
+                                           Style="{StaticResource SettingsHintStyle}" />
+                                <Grid Margin="0,14,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Color mode" Style="{StaticResource SettingsLabelStyle}" />
+                                    <ComboBox Grid.Column="1"
+                                              Width="210"
+                                              AutomationProperties.Name="Color mode"
+                                              Style="{StaticResource SettingsComboBoxStyle}"
+                                              ItemsSource="{Binding ThemeOptions}"
+                                              DisplayMemberPath="Label"
+                                              SelectedValuePath="Value"
+                                              SelectedValue="{Binding Theme, Mode=TwoWay}" />
+                                </Grid>
+
+                                <Border Style="{StaticResource DividerStyle}" />
+
+                                <TextBlock Text="Window material" Style="{StaticResource SettingsLabelStyle}" />
+                                <TextBlock Text="Mica and Acrylic require Windows 11. Windows 10 uses a solid surface."
+                                           Style="{StaticResource SettingsHintStyle}" />
+                                <Grid Margin="0,8,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Backdrop" Style="{StaticResource SettingsLabelStyle}" />
+                                    <ComboBox Grid.Column="1"
+                                              Width="210"
+                                              AutomationProperties.Name="Backdrop"
+                                              Style="{StaticResource SettingsComboBoxStyle}"
+                                              ItemsSource="{Binding BackdropOptions}"
+                                              DisplayMemberPath="Label"
+                                              SelectedValuePath="Value"
+                                              SelectedValue="{Binding Backdrop, Mode=TwoWay}" />
+                                </Grid>
+
+                                <Border Style="{StaticResource DividerStyle}" />
+
+                                <TextBlock Text="Interface font" Style="{StaticResource SettingsLabelStyle}" />
+                                <TextBlock Text="The bundled serif face is always used for the PrismBolt wordmark and home clock."
+                                           Style="{StaticResource SettingsHintStyle}" />
+                                <ComboBox Margin="0,8,0,0"
+                                          Width="210"
+                                          HorizontalAlignment="Left"
+                                          AutomationProperties.Name="Interface font"
+                                          Style="{StaticResource SettingsComboBoxStyle}"
+                                          ItemsSource="{Binding FontOptions}"
+                                          SelectedItem="{Binding UiFont, Mode=TwoWay}" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource SettingsCardStyle}" Margin="0,14,0,0">
+                            <StackPanel>
+                                <TextBlock Text="Accent" Style="{StaticResource SubheadingTextStyle}" />
+                                <TextBlock Text="Used for active tabs, primary actions, and focus rings."
+                                           Style="{StaticResource SettingsHintStyle}" />
+                                <Grid Margin="0,14,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Accent color" Style="{StaticResource SettingsLabelStyle}" />
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                        <Border Width="30"
+                                                Height="30"
+                                                CornerRadius="15"
+                                                BorderBrush="{DynamicResource BorderStrongBrush}"
+                                                BorderThickness="1"
+                                                Background="{Binding AccentColor, Converter={StaticResource HexToBrushConverter}}"
+                                                Margin="0,0,8,0" />
+                                        <TextBox Width="140"
+                                                 AutomationProperties.Name="Accent color"
+                                                 Style="{StaticResource SettingsTextBoxStyle}"
+                                                 Text="{Binding AccentColor, UpdateSourceTrigger=PropertyChanged}" />
+                                    </StackPanel>
+                                </Grid>
+                                <ItemsControl ItemsSource="{Binding AccentPresets}" Margin="0,12,0,0">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <WrapPanel />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Button Style="{StaticResource SwatchButtonStyle}"
+                                                    AutomationProperties.Name="{Binding Name}"
+                                                    Background="{Binding Hex, Converter={StaticResource HexToBrushConverter}}"
+                                                    Command="{Binding DataContext.PickAccentCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                    CommandParameter="{Binding Hex}"
+                                                    ToolTip="{Binding Name}" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <TabItem Style="{StaticResource SettingsTabItemStyle}"
+                     AutomationProperties.Name="Layout">
+                <TabItem.Header>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource IconTextStyle}"
+                                   FontSize="15"
+                                   Text="{x:Static icons:LucideIcons.Layout}"
+                                   Margin="0,0,10,0"
+                                   Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=TabItem}}" />
+                        <TextBlock Text="Layout"
+                                   VerticalAlignment="Center"
+                                   Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=TabItem}}" />
+                    </StackPanel>
+                </TabItem.Header>
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="0,0,16,24">
+                        <TextBlock Text="Layout" Style="{StaticResource HeadingTextStyle}" FontSize="24" />
+                        <TextBlock Text="Where tabs live and how much room the sidebar takes."
+                                   Style="{StaticResource CaptionTextStyle}"
+                                   Margin="0,4,0,20" />
+
+                        <Border Style="{StaticResource SettingsCardStyle}">
+                            <StackPanel>
+                                <TextBlock Text="Tab placement" Style="{StaticResource SubheadingTextStyle}" />
+                                <TextBlock Text="Sidebar keeps tabs in a vertical column. Top bar puts them in the title strip."
+                                           Style="{StaticResource SettingsHintStyle}" />
+                                <ComboBox Margin="0,12,0,0"
+                                          Width="240"
+                                          HorizontalAlignment="Left"
+                                          AutomationProperties.Name="Tab placement"
+                                          Style="{StaticResource SettingsComboBoxStyle}"
+                                          ItemsSource="{Binding TabPlacementOptions}"
+                                          DisplayMemberPath="Label"
+                                          SelectedValuePath="Value"
+                                          SelectedValue="{Binding TabPlacement, Mode=TwoWay}" />
+                                <TextBlock Text="Ctrl+Alt+S switches placement while browsing."
+                                           Style="{StaticResource SettingsHintStyle}"
+                                           Margin="0,8,0,0" />
+
+                                <Border Style="{StaticResource DividerStyle}" />
+
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="Sidebar width" Style="{StaticResource SettingsLabelStyle}" />
+                                        <TextBlock Text="Between 220 and 420 pixels."
+                                                   Style="{StaticResource SettingsHintStyle}" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Width="260">
+                                        <TextBlock Text="{Binding SidebarWidth, StringFormat={}{0:0} px}"
+                                                   Style="{StaticResource CaptionTextStyle}"
+                                                   HorizontalAlignment="Right"
+                                                   Margin="0,0,0,2" />
+                                        <Slider Style="{StaticResource SettingsSliderStyle}"
+                                                AutomationProperties.Name="Sidebar width"
+                                                Minimum="220"
+                                                Maximum="420"
+                                                TickFrequency="1"
+                                                IsSnapToTickEnabled="True"
+                                                Value="{Binding SidebarWidth, Mode=TwoWay}" />
+                                    </StackPanel>
+                                </Grid>
+
+                                <Border Style="{StaticResource DividerStyle}" />
+
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="Collapse sidebar" Style="{StaticResource SettingsLabelStyle}" />
+                                        <TextBlock Text="Keep the sidebar closed until you need it."
+                                                   Style="{StaticResource SettingsHintStyle}" />
+                                    </StackPanel>
+                                    <ToggleButton Grid.Column="1"
+                                                  AutomationProperties.Name="Collapse sidebar"
+                                                  Style="{StaticResource ToggleSwitchStyle}"
+                                                  IsChecked="{Binding SidebarCollapsed, Mode=TwoWay}"
+                                                  VerticalAlignment="Center" />
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <TabItem Style="{StaticResource SettingsTabItemStyle}"
+                     AutomationProperties.Name="Home">
+                <TabItem.Header>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource IconTextStyle}"
+                                   FontSize="15"
+                                   Text="{x:Static icons:LucideIcons.House}"
+                                   Margin="0,0,10,0"
+                                   Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=TabItem}}" />
+                        <TextBlock Text="Home"
+                                   VerticalAlignment="Center"
+                                   Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=TabItem}}" />
+                    </StackPanel>
+                </TabItem.Header>
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="0,0,16,24">
+                        <TextBlock Text="Home" Style="{StaticResource HeadingTextStyle}" FontSize="24" />
+                        <TextBlock Text="The surface shown when no page is open."
+                                   Style="{StaticResource CaptionTextStyle}"
+                                   Margin="0,4,0,20" />
+
+                        <Border Style="{StaticResource SettingsCardStyle}">
+                            <StackPanel>
+                                <TextBlock Text="Content" Style="{StaticResource SubheadingTextStyle}" />
+                                <Grid Margin="0,14,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Clock" Style="{StaticResource SettingsLabelStyle}" />
+                                    <ToggleButton Grid.Column="1"
+                                                  AutomationProperties.Name="Clock"
+                                                  Style="{StaticResource ToggleSwitchStyle}"
+                                                  IsChecked="{Binding ShowClock, Mode=TwoWay}" />
+                                </Grid>
+                                <Grid Margin="0,14,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Search bar" Style="{StaticResource SettingsLabelStyle}" />
+                                    <ToggleButton Grid.Column="1"
+                                                  AutomationProperties.Name="Search bar"
+                                                  Style="{StaticResource ToggleSwitchStyle}"
+                                                  IsChecked="{Binding ShowSearch, Mode=TwoWay}" />
+                                </Grid>
+                                <Grid Margin="0,14,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Recently visited" Style="{StaticResource SettingsLabelStyle}" />
+                                    <ToggleButton Grid.Column="1"
+                                                  AutomationProperties.Name="Recently visited"
+                                                  Style="{StaticResource ToggleSwitchStyle}"
+                                                  IsChecked="{Binding ShowRecentlyVisited, Mode=TwoWay}" />
+                                </Grid>
+                                <Grid Margin="0,14,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Frequently visited" Style="{StaticResource SettingsLabelStyle}" />
+                                    <ToggleButton Grid.Column="1"
+                                                  AutomationProperties.Name="Frequently visited"
+                                                  Style="{StaticResource ToggleSwitchStyle}"
+                                                  IsChecked="{Binding ShowFrequentlyVisited, Mode=TwoWay}" />
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource SettingsCardStyle}" Margin="0,14,0,0">
+                            <StackPanel>
+                                <TextBlock Text="Item counts" Style="{StaticResource SubheadingTextStyle}" />
+                                <Grid Margin="0,14,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Recent sites" Style="{StaticResource SettingsLabelStyle}" />
+                                    <StackPanel Grid.Column="1" Width="240">
+                                        <TextBlock Text="{Binding RecentMaxItems}"
+                                                   Style="{StaticResource CaptionTextStyle}"
+                                                   HorizontalAlignment="Right"
+                                                   Margin="0,0,0,2" />
+                                        <Slider Style="{StaticResource SettingsSliderStyle}"
+                                                AutomationProperties.Name="Recent sites"
+                                                Minimum="1"
+                                                Maximum="12"
+                                                TickFrequency="1"
+                                                IsSnapToTickEnabled="True"
+                                                Value="{Binding RecentMaxItems, Mode=TwoWay}" />
+                                    </StackPanel>
+                                </Grid>
+                                <Grid Margin="0,16,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Frequent sites" Style="{StaticResource SettingsLabelStyle}" />
+                                    <StackPanel Grid.Column="1" Width="240">
+                                        <TextBlock Text="{Binding FrequentMaxItems}"
+                                                   Style="{StaticResource CaptionTextStyle}"
+                                                   HorizontalAlignment="Right"
+                                                   Margin="0,0,0,2" />
+                                        <Slider Style="{StaticResource SettingsSliderStyle}"
+                                                AutomationProperties.Name="Frequent sites"
+                                                Minimum="1"
+                                                Maximum="12"
+                                                TickFrequency="1"
+                                                IsSnapToTickEnabled="True"
+                                                Value="{Binding FrequentMaxItems, Mode=TwoWay}" />
+                                    </StackPanel>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource SettingsCardStyle}" Margin="0,14,0,0">
+                            <StackPanel>
+                                <TextBlock Text="Background" Style="{StaticResource SubheadingTextStyle}" />
+                                <Grid Margin="0,12,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Wallpaper" Style="{StaticResource SettingsLabelStyle}" />
+                                    <ComboBox Grid.Column="1"
+                                              Width="210"
+                                              AutomationProperties.Name="Wallpaper"
+                                              Style="{StaticResource SettingsComboBoxStyle}"
+                                              ItemsSource="{Binding WallpaperKindOptions}"
+                                              DisplayMemberPath="Label"
+                                              SelectedValuePath="Value"
+                                              SelectedValue="{Binding WallpaperMode, Mode=TwoWay}" />
+                                </Grid>
+
+                                <StackPanel Margin="0,14,0,0"
+                                            Visibility="{Binding IsImageWallpaper, Converter={StaticResource BoolToVisibilityConverter}}">
+                                    <TextBlock Text="Image file" Style="{StaticResource SettingsLabelStyle}" />
+                                    <Grid Margin="0,8,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox Style="{StaticResource SettingsTextBoxStyle}"
+                                                 AutomationProperties.Name="Wallpaper image file"
+                                                 IsReadOnly="True"
+                                                 Text="{Binding WallpaperImagePath}" />
+                                        <Button Grid.Column="1"
+                                                Style="{StaticResource SecondaryButtonStyle}"
+                                                Content="Browse"
+                                                Height="36"
+                                                Margin="8,0,0,0"
+                                                Command="{Binding BrowseWallpaperCommand}" />
+                                        <Button Grid.Column="2"
+                                                Style="{StaticResource GhostButtonStyle}"
+                                                Content="Clear"
+                                                Height="36"
+                                                Margin="4,0,0,0"
+                                                Command="{Binding ClearWallpaperImageCommand}" />
+                                    </Grid>
+                                    <TextBlock Text="PNG, JPEG, BMP, GIF, or WebP. The image stays on this device."
+                                               Style="{StaticResource SettingsHintStyle}" />
+                                </StackPanel>
+
+                                <Border Style="{StaticResource DividerStyle}" />
+
+                                <TextBlock Text="Color" Style="{StaticResource SettingsLabelStyle}" />
+                                <TextBlock Text="Used for solid wallpapers and as the fallback behind images."
+                                           Style="{StaticResource SettingsHintStyle}" />
+                                <Grid Margin="0,12,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <ItemsControl ItemsSource="{Binding WallpaperPresets}" VerticalAlignment="Center">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <WrapPanel />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Button Style="{StaticResource SwatchButtonStyle}"
+                                                        AutomationProperties.Name="{Binding Name}"
+                                                        Background="{Binding Hex, Converter={StaticResource HexToBrushConverter}}"
+                                                        Command="{Binding DataContext.PickWallpaperColorCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                        CommandParameter="{Binding Hex}"
+                                                        ToolTip="{Binding Name}" />
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <TextBox Grid.Column="1"
+                                             Width="140"
+                                             AutomationProperties.Name="Wallpaper color"
+                                             Style="{StaticResource SettingsTextBoxStyle}"
+                                             Text="{Binding WallpaperColor, UpdateSourceTrigger=PropertyChanged}" />
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <TabItem Style="{StaticResource SettingsTabItemStyle}"
+                     AutomationProperties.Name="Search">
+                <TabItem.Header>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource IconTextStyle}"
+                                   FontSize="15"
+                                   Text="{x:Static icons:LucideIcons.Search}"
+                                   Margin="0,0,10,0"
+                                   Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=TabItem}}" />
+                        <TextBlock Text="Search"
+                                   VerticalAlignment="Center"
+                                   Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=TabItem}}" />
+                    </StackPanel>
+                </TabItem.Header>
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="0,0,16,24">
+                        <TextBlock Text="Search" Style="{StaticResource HeadingTextStyle}" FontSize="24" />
+                        <TextBlock Text="Address-bar and home-search behavior."
+                                   Style="{StaticResource CaptionTextStyle}"
+                                   Margin="0,4,0,20" />
+
+                        <Border Style="{StaticResource SettingsCardStyle}">
+                            <StackPanel>
+                                <TextBlock Text="Search engine" Style="{StaticResource SubheadingTextStyle}" />
+                                <ComboBox Margin="0,12,0,0"
+                                          Width="240"
+                                          HorizontalAlignment="Left"
+                                          AutomationProperties.Name="Search engine"
+                                          Style="{StaticResource SettingsComboBoxStyle}"
+                                          ItemsSource="{Binding EngineOptions}"
+                                          DisplayMemberPath="Label"
+                                          SelectedValuePath="Value"
+                                          SelectedValue="{Binding Engine, Mode=TwoWay}" />
+
+                                <StackPanel Margin="0,16,0,0"
+                                            Visibility="{Binding IsCustomEngine, Converter={StaticResource BoolToVisibilityConverter}}">
+                                    <Border Style="{StaticResource DividerStyle}" Margin="0,0,0,14" />
+                                    <TextBlock Text="Custom engine name" Style="{StaticResource SettingsLabelStyle}" />
+                                    <TextBox Style="{StaticResource SettingsTextBoxStyle}"
+                                             AutomationProperties.Name="Custom engine name"
+                                             Margin="0,8,0,0"
+                                             Text="{Binding CustomName, UpdateSourceTrigger=PropertyChanged}" />
+                                    <TextBlock Text="Search URL template" Style="{StaticResource SettingsLabelStyle}" Margin="0,14,0,0" />
+                                    <TextBox Style="{StaticResource SettingsTextBoxStyle}"
+                                             AutomationProperties.Name="Search URL template"
+                                             Margin="0,8,0,0"
+                                             Text="{Binding CustomUrlTemplate, UpdateSourceTrigger=PropertyChanged}" />
+                                    <TextBlock Text="Use {query} where the encoded search terms should go, for example https://example.com/search?q={query}"
+                                               Style="{StaticResource SettingsHintStyle}" />
+                                    <TextBlock Text="Suggestions URL (optional)" Style="{StaticResource SettingsLabelStyle}" Margin="0,14,0,0" />
+                                    <TextBox Style="{StaticResource SettingsTextBoxStyle}"
+                                             AutomationProperties.Name="Suggestions URL"
+                                             Margin="0,8,0,0"
+                                             Text="{Binding CustomSuggestionsUrl, UpdateSourceTrigger=PropertyChanged}" />
+                                </StackPanel>
+
+                                <Border Style="{StaticResource DividerStyle}" />
+
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="Search suggestions" Style="{StaticResource SettingsLabelStyle}" />
+                                        <TextBlock Text="Allow the selected provider to supply query suggestions."
+                                                   Style="{StaticResource SettingsHintStyle}" />
+                                    </StackPanel>
+                                    <ToggleButton Grid.Column="1"
+                                                  AutomationProperties.Name="Search suggestions"
+                                                  Style="{StaticResource ToggleSwitchStyle}"
+                                                  IsChecked="{Binding SuggestionsEnabled, Mode=TwoWay}"
+                                                  VerticalAlignment="Center" />
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <TabItem Style="{StaticResource SettingsTabItemStyle}"
+                     AutomationProperties.Name="Privacy">
+                <TabItem.Header>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource IconTextStyle}"
+                                   FontSize="15"
+                                   Text="{x:Static icons:LucideIcons.Shield}"
+                                   Margin="0,0,10,0"
+                                   Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=TabItem}}" />
+                        <TextBlock Text="Privacy"
+                                   VerticalAlignment="Center"
+                                   Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=TabItem}}" />
+                    </StackPanel>
+                </TabItem.Header>
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="0,0,16,24">
+                        <TextBlock Text="Privacy" Style="{StaticResource HeadingTextStyle}" FontSize="24" />
+                        <TextBlock Text="Local data controls."
+                                   Style="{StaticResource CaptionTextStyle}"
+                                   Margin="0,4,0,20" />
+
+                        <Border Style="{StaticResource SettingsCardStyle}">
+                            <StackPanel>
+                                <TextBlock Text="Browsing data" Style="{StaticResource SubheadingTextStyle}" />
+                                <Grid Margin="0,14,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="Save browsing history" Style="{StaticResource SettingsLabelStyle}" />
+                                        <TextBlock Text="History stays on this device and feeds the home surfaces."
+                                                   Style="{StaticResource SettingsHintStyle}" />
+                                    </StackPanel>
+                                    <ToggleButton Grid.Column="1"
+                                                  AutomationProperties.Name="Save browsing history"
+                                                  Style="{StaticResource ToggleSwitchStyle}"
+                                                  IsChecked="{Binding SaveHistory, Mode=TwoWay}"
+                                                  VerticalAlignment="Center" />
+                                </Grid>
+
+                                <Border Style="{StaticResource DividerStyle}" />
+
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="Prevent cross-site tracking" Style="{StaticResource SettingsLabelStyle}" />
+                                        <TextBlock Text="Blocks known trackers using strict tracking prevention."
+                                                   Style="{StaticResource SettingsHintStyle}" />
+                                    </StackPanel>
+                                    <ToggleButton Grid.Column="1"
+                                                  AutomationProperties.Name="Prevent cross-site tracking"
+                                                  Style="{StaticResource ToggleSwitchStyle}"
+                                                  IsChecked="{Binding PreventCrossSiteTracking, Mode=TwoWay}"
+                                                  VerticalAlignment="Center" />
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource SettingsCardStyle}" Margin="0,14,0,0">
+                            <StackPanel>
+                                <TextBlock Text="Local by default" Style="{StaticResource SubheadingTextStyle}" />
+                                <TextBlock Text="PrismBolt has no telemetry. History, favicons, wallpapers, and logs stay in the local data folder."
+                                           Style="{StaticResource CaptionTextStyle}"
+                                           Margin="0,8,0,0"
+                                           LineHeight="19" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <TabItem Style="{StaticResource SettingsTabItemStyle}"
+                     AutomationProperties.Name="Behavior">
+                <TabItem.Header>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource IconTextStyle}"
+                                   FontSize="15"
+                                   Text="{x:Static icons:LucideIcons.Keyboard}"
+                                   Margin="0,0,10,0"
+                                   Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=TabItem}}" />
+                        <TextBlock Text="Behavior"
+                                   VerticalAlignment="Center"
+                                   Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=TabItem}}" />
+                    </StackPanel>
+                </TabItem.Header>
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="0,0,16,24">
+                        <TextBlock Text="Behavior" Style="{StaticResource HeadingTextStyle}" FontSize="24" />
+                        <TextBlock Text="Keyboard and closed-tab behavior."
+                                   Style="{StaticResource CaptionTextStyle}"
+                                   Margin="0,4,0,20" />
+
+                        <Border Style="{StaticResource SettingsCardStyle}">
+                            <StackPanel>
+                                <TextBlock Text="Closed tabs" Style="{StaticResource SubheadingTextStyle}" />
+                                <Grid Margin="0,14,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="Reopen with Ctrl+Z" Style="{StaticResource SettingsLabelStyle}" />
+                                        <TextBlock Text="Ctrl+Shift+T always reopens the most recently closed tab."
+                                                   Style="{StaticResource SettingsHintStyle}" />
+                                    </StackPanel>
+                                    <ToggleButton Grid.Column="1"
+                                                  AutomationProperties.Name="Reopen with Ctrl+Z"
+                                                  Style="{StaticResource ToggleSwitchStyle}"
+                                                  IsChecked="{Binding ReopenClosedTabWithCtrlZ, Mode=TwoWay}"
+                                                  VerticalAlignment="Center" />
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <TabItem Style="{StaticResource SettingsTabItemStyle}"
+                     AutomationProperties.Name="About">
+                <TabItem.Header>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource IconTextStyle}"
+                                   FontSize="15"
+                                   Text="{x:Static icons:LucideIcons.Info}"
+                                   Margin="0,0,10,0"
+                                   Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=TabItem}}" />
+                        <TextBlock Text="About"
+                                   VerticalAlignment="Center"
+                                   Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=TabItem}}" />
+                    </StackPanel>
+                </TabItem.Header>
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="0,0,16,24">
+                        <TextBlock Text="About" Style="{StaticResource HeadingTextStyle}" FontSize="24" />
+                        <TextBlock Text="Local details and keyboard reference."
+                                   Style="{StaticResource CaptionTextStyle}"
+                                   Margin="0,4,0,20" />
+
+                        <Border Style="{StaticResource SettingsCardStyle}">
+                            <StackPanel>
+                                <TextBlock Text="{Binding VersionText}" Style="{StaticResource SubheadingTextStyle}" FontFamily="{DynamicResource SerifFontFamily}" FontSize="18" />
+                                <TextBlock Text="Fast, lightweight, private browsing for Windows."
+                                           Style="{StaticResource CaptionTextStyle}"
+                                           Margin="0,5,0,0" />
+                                <Border Style="{StaticResource DividerStyle}" />
+                                <TextBlock Text="Data folder" Style="{StaticResource SettingsLabelStyle}" />
+                                <Grid Margin="0,8,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox Style="{StaticResource SettingsTextBoxStyle}"
+                                             AutomationProperties.Name="Data folder"
+                                             IsReadOnly="True"
+                                             Text="{Binding DataPath, Mode=OneWay}" />
+                                    <Button Grid.Column="1"
+                                            Style="{StaticResource SecondaryButtonStyle}"
+                                            Content="Open folder"
+                                            Height="36"
+                                            Margin="8,0,0,0"
+                                            Command="{Binding OpenDataFolderCommand}" />
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource SettingsCardStyle}" Margin="0,14,0,0">
+                            <StackPanel>
+                                <TextBlock Text="Keyboard" Style="{StaticResource SubheadingTextStyle}" />
+                                <Grid Margin="0,12,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="New tab" Style="{StaticResource CaptionTextStyle}" />
+                                    <TextBlock Grid.Column="1" Text="Ctrl+T" Style="{StaticResource CaptionTextStyle}" />
+                                </Grid>
+                                <Grid Margin="0,8,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Close tab" Style="{StaticResource CaptionTextStyle}" />
+                                    <TextBlock Grid.Column="1" Text="Ctrl+W" Style="{StaticResource CaptionTextStyle}" />
+                                </Grid>
+                                <Grid Margin="0,8,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Reopen closed tab" Style="{StaticResource CaptionTextStyle}" />
+                                    <TextBlock Grid.Column="1" Text="Ctrl+Shift+T" Style="{StaticResource CaptionTextStyle}" />
+                                </Grid>
+                                <Grid Margin="0,8,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Focus address bar" Style="{StaticResource CaptionTextStyle}" />
+                                    <TextBlock Grid.Column="1" Text="Ctrl+L" Style="{StaticResource CaptionTextStyle}" />
+                                </Grid>
+                                <Grid Margin="0,8,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Reload / hard reload" Style="{StaticResource CaptionTextStyle}" />
+                                    <TextBlock Grid.Column="1" Text="Ctrl+R / Ctrl+Shift+R" Style="{StaticResource CaptionTextStyle}" />
+                                </Grid>
+                                <Grid Margin="0,8,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Cycle tabs" Style="{StaticResource CaptionTextStyle}" />
+                                    <TextBlock Grid.Column="1" Text="Ctrl+Tab" Style="{StaticResource CaptionTextStyle}" />
+                                </Grid>
+                                <Grid Margin="0,8,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Select tab by position" Style="{StaticResource CaptionTextStyle}" />
+                                    <TextBlock Grid.Column="1" Text="Ctrl+1 … Ctrl+9" Style="{StaticResource CaptionTextStyle}" />
+                                </Grid>
+                                <Grid Margin="0,8,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Side / top tabs" Style="{StaticResource CaptionTextStyle}" />
+                                    <TextBlock Grid.Column="1" Text="Ctrl+Alt+S" Style="{StaticResource CaptionTextStyle}" />
+                                </Grid>
+                                <Grid Margin="0,8,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Settings" Style="{StaticResource CaptionTextStyle}" />
+                                    <TextBlock Grid.Column="1" Text="Ctrl+," Style="{StaticResource CaptionTextStyle}" />
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+        </TabControl>
+
+        <!-- Footer -->
+        <Border Grid.Row="2"
+                Background="{DynamicResource ChromeBackgroundBrush}"
+                BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="0,1,0,0">
+            <Grid Margin="20,0,18,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <TextBlock Grid.Column="0"
+                           Text="{Binding ValidationError}"
+                           Foreground="{DynamicResource DangerBrush}"
+                           FontSize="12"
+                           TextWrapping="Wrap"
+                           VerticalAlignment="Center"
+                           Margin="0,0,18,0"
+                           Visibility="{Binding ValidationError, Converter={StaticResource EmptyStringToVisibilityConverter}}" />
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Style="{StaticResource GhostButtonStyle}"
+                            Content="Reset to defaults"
+                            Height="36"
+                            Margin="0,0,8,0"
+                            Command="{Binding ResetToDefaultsCommand}" />
+                    <Button Style="{StaticResource SecondaryButtonStyle}"
+                            Content="Cancel"
+                            Height="36"
+                            Margin="0,0,8,0"
+                            Command="{Binding CancelCommand}" />
+                    <Button Style="{StaticResource PrimaryButtonStyle}"
+                            Content="Save changes"
+                            Height="36"
+                            Command="{Binding SaveCommand}" />
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

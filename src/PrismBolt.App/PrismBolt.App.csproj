@@ -1,0 +1,37 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>PrismBolt</AssemblyName>
+    <RootNamespace>PrismBolt.App</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\AppIcon.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.0" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4402.50" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\PrismBolt.Core\PrismBolt.Core.csproj" />
+    <ProjectReference Include="..\PrismBolt.Data\PrismBolt.Data.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Remove="Assets\Fonts\**\*" />
+    <Resource Include="Assets\Fonts\geist\*.ttf" />
+    <Resource Include="Assets\Fonts\inter\*.ttf" />
+    <Resource Include="Assets\Fonts\ibm-plex-serif\*.ttf" />
+    <Resource Include="Assets\Fonts\minecraft\*.ttf" />
+    <Resource Include="Assets\Fonts\lucide\lucide.ttf" />
+    <None Include="Assets\Fonts\geist\LICENSE.txt" />
+    <None Include="Assets\Fonts\inter\LICENSE.txt" />
+    <None Include="Assets\Fonts\ibm-plex-serif\LICENSE.txt" />
+    <None Include="Assets\Fonts\lucide\LICENSE" />
+    <None Include="Assets\Fonts\lucide\lucide.css" />
+    <None Include="Assets\Fonts\minecraft\SOURCE.md" />
+  </ItemGroup>
+</Project>

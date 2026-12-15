@@ -1,0 +1,507 @@
+﻿<Window x:Class="PrismBolt.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+        xmlns:controls="clr-namespace:PrismBolt.App.Controls"
+        xmlns:views="clr-namespace:PrismBolt.App.Views"
+        xmlns:icons="clr-namespace:PrismBolt.App.Icons"
+        Title="PrismBolt"
+        Width="1280"
+        Height="820"
+        MinWidth="760"
+        MinHeight="460"
+        WindowStartupLocation="Manual"
+        WindowStyle="None"
+        ResizeMode="CanResize"
+        AllowsTransparency="False"
+        Background="{DynamicResource WindowBackgroundBrush}"
+        FontFamily="{DynamicResource UiFontFamily}"
+        Foreground="{DynamicResource TextPrimaryBrush}"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
+        TextOptions.TextFormattingMode="Display"
+        PreviewKeyDown="OnPreviewKeyDown">
+
+    <shell:WindowChrome.WindowChrome>
+        <shell:WindowChrome CaptionHeight="0"
+                            ResizeBorderThickness="6"
+                            GlassFrameThickness="0"
+                            CornerRadius="0"
+                            UseAeroCaptionButtons="False" />
+    </shell:WindowChrome.WindowChrome>
+
+    <Window.Resources>
+        <DataTemplate x:Key="TopTabTemplate">
+            <Grid Margin="0,0,2,0">
+                <Button Style="{StaticResource TabSurfaceButtonStyle}"
+                        AutomationProperties.Name="{Binding DisplayTitle}"
+                        Height="30"
+                        MinWidth="112"
+                        MaxWidth="220"
+                        Padding="7,0,26,0"
+                        Command="{Binding DataContext.SelectTabCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                        CommandParameter="{Binding}"
+                        ToolTip="{Binding DisplayTitle}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Border Grid.Column="0"
+                                Width="18"
+                                Height="18"
+                                CornerRadius="5"
+                                Background="{DynamicResource InputBackgroundBrush}"
+                                Margin="0,0,6,0"
+                                VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Number}"
+                                       FontSize="10"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextSecondaryBrush}"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center" />
+                        </Border>
+                        <Grid Grid.Column="1" Width="16" Height="16" Margin="0,0,6,0" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding DisplayTitle, Converter={StaticResource SiteLetterConverter}}"
+                                       FontSize="10.5"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextSecondaryBrush}"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center"
+                                       Visibility="{Binding Favicon, Converter={StaticResource NullToVisibilityConverter}, ConverterParameter=invert}" />
+                            <Image Source="{Binding Favicon}"
+                                   Width="14"
+                                   Height="14"
+                                   Stretch="Uniform"
+                                   RenderOptions.BitmapScalingMode="HighQuality"
+                                   Visibility="{Binding Favicon, Converter={StaticResource NullToVisibilityConverter}}" />
+                        </Grid>
+                        <TextBlock Grid.Column="2"
+                                   Text="{Binding DisplayTitle}"
+                                   FontSize="12"
+                                   TextTrimming="CharacterEllipsis"
+                                   TextWrapping="NoWrap"
+                                   VerticalAlignment="Center" />
+                    </Grid>
+                </Button>
+                <Button Style="{StaticResource TabCloseIconButtonStyle}"
+                        AutomationProperties.Name="{Binding DisplayTitle, StringFormat=Close tab: {0}}"
+                        HorizontalAlignment="Right"
+                        VerticalAlignment="Center"
+                        Margin="0,0,4,0"
+                        Command="{Binding DataContext.CloseTabItemCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                        CommandParameter="{Binding}"
+                        ToolTip="Close tab">
+                    <TextBlock Style="{StaticResource IconTextStyle}" FontSize="12" Text="{x:Static icons:LucideIcons.Close}" />
+                </Button>
+            </Grid>
+        </DataTemplate>
+
+        <DataTemplate x:Key="SidebarTabTemplate">
+            <Grid Margin="0,0,0,2">
+                <Button Style="{StaticResource TabSurfaceButtonStyle}"
+                        AutomationProperties.Name="{Binding DisplayTitle}"
+                        Padding="8,0,32,0"
+                        Command="{Binding DataContext.SelectTabCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                        CommandParameter="{Binding}"
+                        ToolTip="{Binding DisplayTitle}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Border Grid.Column="0"
+                                Width="20"
+                                Height="20"
+                                CornerRadius="6"
+                                Background="{DynamicResource InputBackgroundBrush}"
+                                Margin="0,0,8,0"
+                                VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Number}"
+                                       FontSize="10.5"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextSecondaryBrush}"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center" />
+                        </Border>
+                        <Grid Grid.Column="1" Width="18" Height="18" Margin="0,0,9,0" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding DisplayTitle, Converter={StaticResource SiteLetterConverter}}"
+                                       FontSize="11.5"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextSecondaryBrush}"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center"
+                                       Visibility="{Binding Favicon, Converter={StaticResource NullToVisibilityConverter}, ConverterParameter=invert}" />
+                            <Image Source="{Binding Favicon}"
+                                   Width="16"
+                                   Height="16"
+                                   Stretch="Uniform"
+                                   RenderOptions.BitmapScalingMode="HighQuality"
+                                   Visibility="{Binding Favicon, Converter={StaticResource NullToVisibilityConverter}}" />
+                        </Grid>
+                        <TextBlock Grid.Column="2"
+                                   Text="{Binding DisplayTitle}"
+                                   FontSize="12.5"
+                                   TextTrimming="CharacterEllipsis"
+                                   TextWrapping="NoWrap"
+                                   VerticalAlignment="Center" />
+                    </Grid>
+                </Button>
+                <Button Style="{StaticResource TabCloseIconButtonStyle}"
+                        AutomationProperties.Name="{Binding DisplayTitle, StringFormat=Close tab: {0}}"
+                        HorizontalAlignment="Right"
+                        VerticalAlignment="Center"
+                        Margin="0,0,6,0"
+                        Command="{Binding DataContext.CloseTabItemCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                        CommandParameter="{Binding}"
+                        ToolTip="Close tab">
+                    <TextBlock Style="{StaticResource IconTextStyle}" FontSize="12" Text="{x:Static icons:LucideIcons.Close}" />
+                </Button>
+            </Grid>
+        </DataTemplate>
+    </Window.Resources>
+
+    <Grid x:Name="RootGrid">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="36" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Title / top tab strip -->
+        <Grid Grid.Row="0"
+              Background="{DynamicResource ChromeBackgroundBrush}"
+              MouseLeftButtonDown="OnTitleBarMouseDown">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <Grid Grid.Column="0">
+                <TextBlock Text="{Binding ActiveTab.DisplayTitle, FallbackValue=PrismBolt, TargetNullValue=PrismBolt}"
+                           FontSize="11.5"
+                           Foreground="{DynamicResource TextTertiaryBrush}"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis"
+                           MaxWidth="520"
+                           IsHitTestVisible="False"
+                           Visibility="{Binding IsSidePlacement, Converter={StaticResource BoolToVisibilityConverter}}" />
+
+                <Grid Visibility="{Binding IsTopPlacement, Converter={StaticResource BoolToVisibilityConverter}}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <ScrollViewer x:Name="TopTabScroll"
+                                  Grid.Column="0"
+                                  HorizontalScrollBarVisibility="Hidden"
+                                  VerticalScrollBarVisibility="Disabled"
+                                  HorizontalContentAlignment="Left"
+                                  VerticalContentAlignment="Center"
+                                  Margin="6,0,0,0"
+                                  PreviewMouseWheel="OnTopTabScrollMouseWheel">
+                        <ItemsControl x:Name="TopTabsControl"
+                                      ItemsSource="{Binding Tabs}"
+                                      ItemTemplate="{StaticResource TopTabTemplate}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Orientation="Horizontal" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                        </ItemsControl>
+                    </ScrollViewer>
+
+                    <Button Grid.Column="1"
+                            AutomationProperties.Name="New tab"
+                            Style="{StaticResource ToolbarButtonStyle}"
+                            Command="{Binding NewTabCommand}"
+                            ToolTip="New tab (Ctrl+T)"
+                            Margin="4,0,8,0">
+                        <TextBlock Style="{StaticResource IconTextStyle}" FontSize="16" Text="{x:Static icons:LucideIcons.Plus}" />
+                    </Button>
+                </Grid>
+            </Grid>
+
+            <controls:WindowControls x:Name="WindowControls" Grid.Column="1" />
+        </Grid>
+
+        <!-- Body -->
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition x:Name="SidebarColumn" Width="0" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Sidebar -->
+            <Border x:Name="Sidebar"
+                    Grid.Column="0"
+                    Background="{DynamicResource SidebarBackgroundBrush}"
+                    BorderBrush="{DynamicResource BorderBrush}"
+                    BorderThickness="0,0,1,0"
+                    Visibility="{Binding IsSidebarVisible, Converter={StaticResource BoolToVisibilityConverter}}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <Grid Grid.Row="0"
+                          Margin="18,16,10,12"
+                          Background="Transparent"
+                          MouseLeftButtonDown="OnTitleBarMouseDown">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="PrismBolt"
+                                   Style="{StaticResource BrandTextStyle}"
+                                   FontSize="21"
+                                   VerticalAlignment="Center" />
+                        <Button Grid.Column="1"
+                                AutomationProperties.Name="Collapse sidebar"
+                                Style="{StaticResource IconButtonStyle}"
+                                Command="{Binding ToggleSidebarCommand}"
+                                ToolTip="Collapse sidebar (Ctrl+Alt+S switches side/top)">
+                            <TextBlock Style="{StaticResource IconTextStyle}" FontSize="16" Text="{x:Static icons:LucideIcons.PanelLeftClose}" />
+                        </Button>
+                    </Grid>
+
+                    <Button Grid.Row="1"
+                            AutomationProperties.Name="New tab"
+                            Style="{StaticResource PrimaryButtonStyle}"
+                            Height="38"
+                            Margin="14,0,14,12"
+                            Command="{Binding NewTabCommand}"
+                            ToolTip="New tab (Ctrl+T)">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource IconTextStyle}" FontSize="15" Text="{x:Static icons:LucideIcons.Plus}" Margin="0,0,8,0" />
+                            <TextBlock Text="New tab" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+
+                    <Grid Grid.Row="2">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto"
+                                      HorizontalScrollBarVisibility="Disabled"
+                                      Margin="8,0,6,0">
+                            <ItemsControl ItemsSource="{Binding Tabs}"
+                                          ItemTemplate="{StaticResource SidebarTabTemplate}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                            </ItemsControl>
+                        </ScrollViewer>
+                        <TextBlock Text="No open tabs"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource TextTertiaryBrush}"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Top"
+                                   Margin="0,16,0,0"
+                                   Visibility="{Binding Tabs.Count, Converter={StaticResource CountToVisibilityConverter}, ConverterParameter=invert}" />
+                    </Grid>
+
+                    <StackPanel Grid.Row="3" Margin="10,8,10,12">
+                        <Border Style="{StaticResource DividerStyle}" Margin="4,0,4,8" />
+                        <Button Style="{StaticResource GhostButtonStyle}"
+                                AutomationProperties.Name="Settings"
+                                HorizontalContentAlignment="Left"
+                                Command="{Binding OpenSettingsCommand}"
+                                ToolTip="Settings (Ctrl+,)">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource IconTextStyle}" FontSize="15" Text="{x:Static icons:LucideIcons.Settings}" Margin="0,0,10,0" />
+                                <TextBlock Text="Settings" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource GhostButtonStyle}"
+                                AutomationProperties.Name="{Binding TabPlacementLabel}"
+                                HorizontalContentAlignment="Left"
+                                Command="{Binding ToggleTabPlacementCommand}"
+                                ToolTip="Toggle tab placement (Ctrl+Alt+S)">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource IconTextStyle}" FontSize="15" Text="{x:Static icons:LucideIcons.Layout}" Margin="0,0,10,0" />
+                                <TextBlock Text="{Binding TabPlacementLabel}" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- Main pane -->
+            <Grid Grid.Column="1" Background="Transparent">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="2" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <!-- Toolbar -->
+                <Border Grid.Row="0" Background="{DynamicResource ChromeBackgroundBrush}">
+                    <Grid Height="52" Margin="10,0,10,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button Style="{StaticResource ToolbarButtonStyle}"
+                                    AutomationProperties.Name="Expand sidebar"
+                                    Command="{Binding ToggleSidebarCommand}"
+                                    ToolTip="Expand sidebar"
+                                    Visibility="{Binding ShowSidebarExpandButton, Converter={StaticResource BoolToVisibilityConverter}}">
+                                <TextBlock Style="{StaticResource IconTextStyle}" FontSize="16" Text="{x:Static icons:LucideIcons.PanelLeftOpen}" />
+                            </Button>
+                            <Button Style="{StaticResource ToolbarButtonStyle}"
+                                    AutomationProperties.Name="Back"
+                                    Command="{Binding GoBackCommand}"
+                                    IsEnabled="{Binding CanGoBack}"
+                                    ToolTip="Back (Alt+Left)">
+                                <TextBlock Style="{StaticResource IconTextStyle}" FontSize="16" Text="{x:Static icons:LucideIcons.ArrowLeft}" />
+                            </Button>
+                            <Button Style="{StaticResource ToolbarButtonStyle}"
+                                    AutomationProperties.Name="Forward"
+                                    Command="{Binding GoForwardCommand}"
+                                    IsEnabled="{Binding CanGoForward}"
+                                    ToolTip="Forward (Alt+Right)">
+                                <TextBlock Style="{StaticResource IconTextStyle}" FontSize="16" Text="{x:Static icons:LucideIcons.ArrowRight}" />
+                            </Button>
+                            <Button Style="{StaticResource ToolbarButtonStyle}"
+                                    AutomationProperties.Name="Reload"
+                                    Command="{Binding ReloadCommand}"
+                                    ToolTip="Reload (Ctrl+R)">
+                                <TextBlock Style="{StaticResource IconTextStyle}" FontSize="15" Text="{x:Static icons:LucideIcons.RotateCw}" />
+                            </Button>
+                            <Button Style="{StaticResource ToolbarButtonStyle}"
+                                    AutomationProperties.Name="Home"
+                                    Command="{Binding NavigateHomeCommand}"
+                                    ToolTip="Home">
+                                <TextBlock Style="{StaticResource IconTextStyle}" FontSize="15" Text="{x:Static icons:LucideIcons.House}" />
+                            </Button>
+                        </StackPanel>
+
+                        <Border Grid.Column="1"
+                                Height="38"
+                                Margin="8,0,8,0"
+                                VerticalAlignment="Center">
+                            <Border.Style>
+                                <Style TargetType="{x:Type Border}">
+                                    <Setter Property="Background" Value="{DynamicResource InputBackgroundBrush}" />
+                                    <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+                                    <Setter Property="BorderThickness" Value="1" />
+                                    <Setter Property="CornerRadius" Value="19" />
+                                    <Style.Triggers>
+                                        <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                                            <Setter Property="BorderBrush" Value="{DynamicResource AccentBorderBrush}" />
+                                        </Trigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="40" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="12" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0"
+                                           Style="{StaticResource IconTextStyle}"
+                                           FontSize="15"
+                                           Foreground="{DynamicResource TextSecondaryBrush}"
+                                           Text="{Binding AddressIcon}" />
+                                <TextBox x:Name="AddressBox"
+                                         Grid.Column="1"
+                                         AutomationProperties.Name="Address and search"
+                                         Style="{StaticResource BareTextBoxStyle}"
+                                         Text="{Binding AddressText, UpdateSourceTrigger=PropertyChanged}"
+                                         VerticalAlignment="Center"
+                                         VerticalContentAlignment="Center"
+                                         SpellCheck.IsEnabled="False"
+                                         KeyDown="OnAddressKeyDown"
+                                         GotKeyboardFocus="OnAddressGotKeyboardFocus"
+                                         LostKeyboardFocus="OnAddressLostKeyboardFocus" />
+                            </Grid>
+                        </Border>
+
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button Style="{StaticResource ToolbarButtonStyle}"
+                                    AutomationProperties.Name="New tab"
+                                    Command="{Binding NewTabCommand}"
+                                    ToolTip="New tab (Ctrl+T)">
+                                <TextBlock Style="{StaticResource IconTextStyle}" FontSize="16" Text="{x:Static icons:LucideIcons.Plus}" />
+                            </Button>
+                            <Button Style="{StaticResource ToolbarButtonStyle}"
+                                    AutomationProperties.Name="Settings"
+                                    Command="{Binding OpenSettingsCommand}"
+                                    ToolTip="Settings (Ctrl+,)">
+                                <TextBlock Style="{StaticResource IconTextStyle}" FontSize="15" Text="{x:Static icons:LucideIcons.Settings}" />
+                            </Button>
+                            <Button Style="{StaticResource ToolbarButtonStyle}"
+                                    AutomationProperties.Name="{Binding TabPlacementLabel}"
+                                    Command="{Binding ToggleTabPlacementCommand}"
+                                    ToolTip="Toggle tab placement (Ctrl+Alt+S)">
+                                <TextBlock Style="{StaticResource IconTextStyle}" FontSize="15" Text="{x:Static icons:LucideIcons.Layout}" />
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <!-- Loading line -->
+                <Border Grid.Row="1"
+                        ClipToBounds="True"
+                        Background="Transparent"
+                        Visibility="{Binding IsActiveTabLoading, Converter={StaticResource BoolToVisibilityConverter}}">
+                    <Border Width="220"
+                            Height="2"
+                            HorizontalAlignment="Left"
+                            Background="{DynamicResource AccentBrush}"
+                            Opacity="0.92">
+                        <Border.RenderTransform>
+                            <TranslateTransform X="-240" />
+                        </Border.RenderTransform>
+                        <Border.Triggers>
+                            <EventTrigger RoutedEvent="Loaded">
+                                <BeginStoryboard>
+                                    <Storyboard RepeatBehavior="Forever">
+                                        <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.X)"
+                                                         From="-240"
+                                                         To="2200"
+                                                         Duration="0:0:1.4" />
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </EventTrigger>
+                        </Border.Triggers>
+                    </Border>
+                </Border>
+
+                <!-- Content: tab hosts + shared home surface -->
+                <Grid Grid.Row="2" ClipToBounds="True">
+                    <ItemsControl ItemsSource="{Binding Tabs}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <Grid />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemContainerStyle>
+                            <Style TargetType="{x:Type ContentPresenter}">
+                                <Setter Property="Visibility"
+                                        Value="{Binding IsActive, Converter={StaticResource BoolToVisibilityConverter}}" />
+                            </Style>
+                        </ItemsControl.ItemContainerStyle>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <controls:TabHost />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <views:HomeView Visibility="{Binding IsActiveTabOnHome, Converter={StaticResource BoolToVisibilityConverter}}" />
+                </Grid>
+            </Grid>
+        </Grid>
+    </Grid>
+</Window>

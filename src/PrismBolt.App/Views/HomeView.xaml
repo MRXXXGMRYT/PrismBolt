@@ -1,0 +1,259 @@
+<UserControl x:Class="PrismBolt.App.Views.HomeView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:icons="clr-namespace:PrismBolt.App.Icons">
+    <Grid Background="{Binding HomeWallpaperBrush}">
+        <Border Background="{DynamicResource HomeScrimBrush}" IsHitTestVisible="False" />
+
+        <ScrollViewer VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled"
+                      HorizontalContentAlignment="Stretch"
+                      VerticalContentAlignment="Stretch"
+                      Focusable="False">
+            <Grid MinHeight="{Binding ViewportHeight, RelativeSource={RelativeSource AncestorType=ScrollViewer}}">
+                <TextBlock Text="PrismBolt"
+                           Style="{StaticResource BrandTextStyle}"
+                           Foreground="{DynamicResource HomeTextBrush}"
+                           FontSize="20"
+                           Opacity="0.92"
+                           HorizontalAlignment="Left"
+                           VerticalAlignment="Top"
+                           Margin="36,28,0,0"
+                           IsHitTestVisible="False" />
+
+                <StackPanel MaxWidth="860"
+                            Margin="48,104,48,64"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center">
+
+                    <!-- Clock -->
+                    <StackPanel Visibility="{Binding ShowHomeClock, Converter={StaticResource BoolToVisibilityConverter}}"
+                                HorizontalAlignment="Center">
+                        <TextBlock Text="{Binding ClockTime}"
+                                   Style="{StaticResource DisplayClockTextStyle}"
+                                   FontSize="96"
+                                   TextAlignment="Center"
+                                   HorizontalAlignment="Center" />
+                        <TextBlock Text="{Binding ClockDate}"
+                                   Foreground="{DynamicResource HomeMutedBrush}"
+                                   FontSize="15"
+                                   FontWeight="Medium"
+                                   TextAlignment="Center"
+                                   HorizontalAlignment="Center"
+                                   Margin="0,2,0,0" />
+                    </StackPanel>
+
+                    <!-- Search -->
+                    <Border Height="56"
+                            CornerRadius="28"
+                            Background="{DynamicResource HomeInputBrush}"
+                            BorderBrush="{DynamicResource HomeBorderBrush}"
+                            BorderThickness="1"
+                            Margin="0,38,0,0"
+                            Visibility="{Binding ShowHomeSearch, Converter={StaticResource BoolToVisibilityConverter}}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="50" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <TextBlock Grid.Column="0"
+                                       Style="{StaticResource IconTextStyle}"
+                                       FontSize="18"
+                                       Foreground="{DynamicResource HomeTextBrush}"
+                                       Opacity="0.86"
+                                       Text="{x:Static icons:LucideIcons.Search}" />
+
+                            <Grid Grid.Column="1">
+                                <TextBox x:Name="HomeSearchBox"
+                                         AutomationProperties.Name="Search the web"
+                                         Style="{StaticResource BareTextBoxStyle}"
+                                         Background="Transparent"
+                                         Foreground="{DynamicResource HomeTextBrush}"
+                                         CaretBrush="{DynamicResource HomeTextBrush}"
+                                         SelectionBrush="{DynamicResource HomeTextBrush}"
+                                         FontSize="15"
+                                         VerticalAlignment="Center"
+                                         VerticalContentAlignment="Center"
+                                         Text="{Binding HomeQuery, UpdateSourceTrigger=PropertyChanged}">
+                                    <TextBox.InputBindings>
+                                        <KeyBinding Key="Enter" Command="{Binding SubmitHomeSearchCommand}" />
+                                    </TextBox.InputBindings>
+                                </TextBox>
+                                <TextBlock Text="{Binding SearchPlaceholder}"
+                                           Foreground="{DynamicResource HomeMutedBrush}"
+                                           FontSize="15"
+                                           VerticalAlignment="Center"
+                                           Margin="3,0,0,0"
+                                           IsHitTestVisible="False"
+                                           Visibility="{Binding HomeQuery, Converter={StaticResource EmptyStringToVisibilityConverter}, ConverterParameter=invert}" />
+                            </Grid>
+
+                            <Button Grid.Column="2"
+                                    AutomationProperties.Name="Search"
+                                    Style="{StaticResource IconButtonStyle}"
+                                    Width="40"
+                                    Height="40"
+                                    Margin="0,0,8,0"
+                                    Background="{DynamicResource HomeCardBrush}"
+                                    Foreground="{DynamicResource HomeTextBrush}"
+                                    Command="{Binding SubmitHomeSearchCommand}"
+                                    ToolTip="Search">
+                                <TextBlock Style="{StaticResource IconTextStyle}"
+                                           FontSize="16"
+                                           Text="{x:Static icons:LucideIcons.ArrowRight}" />
+                            </Button>
+                        </Grid>
+                    </Border>
+
+                    <!-- Recently visited -->
+                    <StackPanel Margin="0,40,0,0"
+                                Visibility="{Binding ShowRecentSection, Converter={StaticResource BoolToVisibilityConverter}}">
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
+                            <TextBlock Style="{StaticResource IconTextStyle}"
+                                       FontSize="13"
+                                       Foreground="{DynamicResource HomeMutedBrush}"
+                                       Text="{x:Static icons:LucideIcons.History}"
+                                       Margin="0,0,8,0" />
+                            <TextBlock Text="Recently visited"
+                                       FontSize="12.5"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource HomeTextBrush}"
+                                       VerticalAlignment="Center" />
+                        </StackPanel>
+                        <ItemsControl ItemsSource="{Binding RecentSites}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Style="{StaticResource HomeSiteCardStyle}"
+                                            AutomationProperties.Name="{Binding AccessibleName}"
+                                            Command="{Binding DataContext.OpenSiteCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding}">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <Border Width="34"
+                                                    Height="34"
+                                                    CornerRadius="9"
+                                                    Background="#24FFFFFF"
+                                                    Margin="0,0,12,0"
+                                                    VerticalAlignment="Center">
+                                                <Grid>
+                                                    <TextBlock Text="{Binding Letter}"
+                                                               FontSize="14"
+                                                               FontWeight="SemiBold"
+                                                               Foreground="{DynamicResource HomeTextBrush}"
+                                                               HorizontalAlignment="Center"
+                                                               VerticalAlignment="Center"
+                                                               Visibility="{Binding Icon, Converter={StaticResource NullToVisibilityConverter}, ConverterParameter=invert}" />
+                                                    <Image Source="{Binding Icon}"
+                                                           Width="18"
+                                                           Height="18"
+                                                           Stretch="Uniform"
+                                                           RenderOptions.BitmapScalingMode="HighQuality"
+                                                           Visibility="{Binding Icon, Converter={StaticResource NullToVisibilityConverter}}" />
+                                                </Grid>
+                                            </Border>
+                                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Title}"
+                                                           FontSize="13"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource HomeTextBrush}"
+                                                           TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding Host}"
+                                                           FontSize="11.5"
+                                                           Foreground="{DynamicResource HomeMutedBrush}"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           Margin="0,3,0,0" />
+                                            </StackPanel>
+                                        </Grid>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+
+                    <!-- Frequently visited -->
+                    <StackPanel Margin="0,28,0,0"
+                                Visibility="{Binding ShowFrequentSection, Converter={StaticResource BoolToVisibilityConverter}}">
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
+                            <TextBlock Style="{StaticResource IconTextStyle}"
+                                       FontSize="13"
+                                       Foreground="{DynamicResource HomeMutedBrush}"
+                                       Text="{x:Static icons:LucideIcons.Sparkles}"
+                                       Margin="0,0,8,0" />
+                            <TextBlock Text="Frequently visited"
+                                       FontSize="12.5"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource HomeTextBrush}"
+                                       VerticalAlignment="Center" />
+                        </StackPanel>
+                        <ItemsControl ItemsSource="{Binding FrequentSites}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Style="{StaticResource HomeSiteCardStyle}"
+                                            AutomationProperties.Name="{Binding AccessibleName}"
+                                            Command="{Binding DataContext.OpenSiteCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding}">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <Border Width="34"
+                                                    Height="34"
+                                                    CornerRadius="9"
+                                                    Background="#24FFFFFF"
+                                                    Margin="0,0,12,0"
+                                                    VerticalAlignment="Center">
+                                                <Grid>
+                                                    <TextBlock Text="{Binding Letter}"
+                                                               FontSize="14"
+                                                               FontWeight="SemiBold"
+                                                               Foreground="{DynamicResource HomeTextBrush}"
+                                                               HorizontalAlignment="Center"
+                                                               VerticalAlignment="Center"
+                                                               Visibility="{Binding Icon, Converter={StaticResource NullToVisibilityConverter}, ConverterParameter=invert}" />
+                                                    <Image Source="{Binding Icon}"
+                                                           Width="18"
+                                                           Height="18"
+                                                           Stretch="Uniform"
+                                                           RenderOptions.BitmapScalingMode="HighQuality"
+                                                           Visibility="{Binding Icon, Converter={StaticResource NullToVisibilityConverter}}" />
+                                                </Grid>
+                                            </Border>
+                                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Title}"
+                                                           FontSize="13"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource HomeTextBrush}"
+                                                           TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding Host}"
+                                                           FontSize="11.5"
+                                                           Foreground="{DynamicResource HomeMutedBrush}"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           Margin="0,3,0,0" />
+                                            </StackPanel>
+                                        </Grid>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </StackPanel>
+            </Grid>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

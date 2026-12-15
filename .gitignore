@@ -1,0 +1,30 @@
+# Build output
+bin/
+obj/
+artifacts/
+dist/
+TestResults/
+*.trx
+*.coverage
+*.coveragexml
+
+# Visual Studio / Rider / VS Code
+.vs/
+.idea/
+*.user
+*.suo
+*.userprefs
+
+# NuGet
+*.nupkg
+packages/
+
+# Logs and local runtime data
+*.log
+logs/
+.prismbolt-data/
+
+# OS noise
+Thumbs.db
+desktop.ini
+.DS_Store
