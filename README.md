@@ -92,7 +92,7 @@ dotnet test tests/PrismBolt.Tests/PrismBolt.Tests.csproj -c Debug
 
 ## Known gotchas
 
-- **Solid surfaces only.** Window backdrop/glass effects (Windows 11 Mica/Acrylic and legacy acrylic) are intentionally removed to keep PrismBolt lightweight and low-memory; every window uses the active theme's solid surface.
+- **Solid surfaces only — no glass, ever.** PrismBolt does not use Mica, Acrylic, glass, or transparent windows on any Windows version (Windows 10, 11, or later); every window always uses the active theme's solid surface. This is a permanent product constraint to keep PrismBolt lightweight and low-memory.
 
 ## Licensing notes
 

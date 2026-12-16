@@ -25,7 +25,7 @@ Target: Windows 11, `net10.0-windows`, WPF, WebView2
 | Import | Standard browser data only (Chrome, Edge, Brave, Firefox, Zen, and Chromium-standard data where accessible): bookmarks, history, passwords. No Arc spaces/pins recreation. |
 | Translation | Google Translate via opt-in URL rewrite (`translate.goog`); per-site rules; off by default. |
 | Testing | xUnit unit/integration tests + scripted WebView2/CDP smoke tests + manual UI checklist for visuals and Windows Hello prompts. |
-| Window effects | None — all windows use lightweight solid theme surfaces; Windows 11 Mica/Acrylic and legacy acrylic backdrop effects are removed to keep the app light and low-memory. |
+| Window effects | None — no glass or transparent windows on any Windows version (Windows 10, 11, or later). Every window always uses lightweight solid theme surfaces; Mica/Acrylic/backdrop effects are permanently excluded. |
 | Visual direction | Arc-inspired, rich dark black with accented white; light and system-following themes; no onboarding tours or tutorial copy. |
 | Icons | Lucide only for all UI/action/navigation icons (bundled `lucide.ttf`). Exceptions: site favicons and any future real brand logos. |
 
@@ -178,7 +178,7 @@ logs/                              Local diagnostics only; no telemetry
 
 ## 5. Known constraints and external dependencies
 
-- **Solid surfaces only (Windows 11 target).** Window backdrop/glass effects (Windows 11 Mica/Acrylic and legacy acrylic) were removed to keep PrismBolt lightweight and low-memory; every window uses the active theme's solid surface. Windows 10 is no longer supported. Do not reintroduce backdrop effects (legacy acrylic also washed out content and destroyed light-theme contrast — see `OLD_LOG3.md`).
+- **Solid surfaces only — no glass on any Windows version.** Windows 11 is the only supported target (Windows 10 support is removed), and glass/transparent windows are permanently excluded on Windows 10, 11, and later. Mica, Acrylic, legacy acrylic, and every backdrop effect are gone; every window always uses the active theme's solid surface to keep PrismBolt lightweight and low-memory. Do not add backdrop or transparency effects (legacy acrylic also washed out content and destroyed light-theme contrast — see `OLD_LOG3.md`).
 - **Windows Hello prompts require human interaction** and must be tested manually by the user.
 - **WebView2 passkeys are not implemented** and omitted from the UI by decision.
 - **Google Drive API OAuth** is deferred; folder sync is the working v1.0.0 sync path.
