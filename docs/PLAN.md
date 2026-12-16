@@ -1,6 +1,6 @@
 # PrismBolt v1.0.0 — Build Plan
 
-Status: **In progress — Milestone 2 complete, Milestone 3 current**
+Status: **In progress - Milestone 3 complete, Milestone 4 current**
 Repository: `https://github.com/MRXXXGMRYT/PrismBolt` (private)
 Target: Windows 10 22H2+ / Windows 11, `net10.0-windows`, WPF, WebView2
 
@@ -100,7 +100,7 @@ logs/                              Local diagnostics only; no telemetry
 - Bookmarks (bar/sidebar), history search UI, downloads panel (`Ctrl+J`), find on page (`Ctrl+F`).
 - Quick Import wizard (standard browser data: bookmarks/history; password CSV lands with vault in M3), mouse back/forward buttons, Web Inspector, compact window for external links + single-instance URL handling.
 
-### M3 — Page Tools, Customization & Vault
+### M3 - Page Tools, Customization & Vault (complete - see `docs/M3_FIX_VERIFICATION.md`)
 - Ad blocking (request + cosmetic filtering, bundled EasyList/EasyPrivacy, counter, manual update).
 - Hide Anything element picker + per-site hidden selectors.
 - Per-site custom CSS, darken stubborn light pages, per-site zoom memory.

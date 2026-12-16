@@ -1,5 +1,4 @@
 using System.IO;
-using Microsoft.Data.Sqlite;
 using PrismBolt.Core.Models;
 using PrismBolt.Core.Services;
 using PrismBolt.Data;
@@ -51,7 +50,7 @@ public sealed class ProfileDataService : IDisposable
             return false;
         }
 
-        SqliteConnection.ClearAllPools();
+        SqlitePools.ClearAll();
         if (!_profiles.SetActive(profileId))
         {
             return false;
@@ -67,7 +66,7 @@ public sealed class ProfileDataService : IDisposable
     public bool DeleteProfile(string profileId)
     {
         var wasActive = string.Equals(profileId, _profiles.ActiveProfileId, StringComparison.OrdinalIgnoreCase);
-        SqliteConnection.ClearAllPools();
+        SqlitePools.ClearAll();
         var deleted = _profiles.Delete(profileId);
         if (!deleted)
         {
@@ -110,6 +109,6 @@ public sealed class ProfileDataService : IDisposable
         }
 
         _disposed = true;
-        SqliteConnection.ClearAllPools();
+        SqlitePools.ClearAll();
     }
 }

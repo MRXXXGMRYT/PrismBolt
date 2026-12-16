@@ -143,6 +143,31 @@
                                           Style="{StaticResource SettingsComboBoxStyle}"
                                           ItemsSource="{Binding FontOptions}"
                                           SelectedItem="{Binding UiFont, Mode=TwoWay}" />
+
+                                <Border Style="{StaticResource DividerStyle}" />
+
+                                <TextBlock Text="Custom fonts" Style="{StaticResource SettingsLabelStyle}" />
+                                <TextBlock Text="Install font files, then pick them as the interface font. Files are copied into the local fonts folder."
+                                           Style="{StaticResource SettingsHintStyle}" />
+                                <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                    <Button Style="{StaticResource SecondaryButtonStyle}"
+                                            AutomationProperties.Name="Install font"
+                                            Content="Install font…"
+                                            Height="34"
+                                            Margin="0,0,8,0"
+                                            Command="{Binding AddCustomFontCommand}" />
+                                    <Button Style="{StaticResource SecondaryButtonStyle}"
+                                            AutomationProperties.Name="Rescan fonts"
+                                            Content="Rescan"
+                                            Height="34"
+                                            Margin="0,0,8,0"
+                                            Command="{Binding RescanCustomFontsCommand}" />
+                                    <Button Style="{StaticResource GhostButtonStyle}"
+                                            AutomationProperties.Name="Open fonts folder"
+                                            Content="Open folder"
+                                            Height="34"
+                                            Command="{Binding OpenFontsFolderCommand}" />
+                                </StackPanel>
                             </StackPanel>
                         </Border>
 
@@ -565,6 +590,68 @@
                                 </Grid>
                             </StackPanel>
                         </Border>
+
+                        <Border Style="{StaticResource SettingsCardStyle}" Margin="0,14,0,0">
+                            <StackPanel>
+                                <TextBlock Text="Site shortcuts" Style="{StaticResource SubheadingTextStyle}" />
+                                <TextBlock Text="Type a keyword and a query in the address bar, for example “w cats”. A leading ! also works."
+                                           Style="{StaticResource SettingsHintStyle}" />
+
+                                <ItemsControl ItemsSource="{Binding Shortcuts}" Margin="0,12,0,0">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid Margin="0,0,0,8">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="92" />
+                                                    <ColumnDefinition Width="150" />
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBox Grid.Column="0"
+                                                         Style="{StaticResource SettingsTextBoxStyle}"
+                                                         AutomationProperties.Name="Shortcut keyword"
+                                                         Text="{Binding Keyword, UpdateSourceTrigger=PropertyChanged}"
+                                                         Margin="0,0,8,0" />
+                                                <TextBox Grid.Column="1"
+                                                         Style="{StaticResource SettingsTextBoxStyle}"
+                                                         AutomationProperties.Name="Shortcut name"
+                                                         Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}"
+                                                         Margin="0,0,8,0" />
+                                                <TextBox Grid.Column="2"
+                                                         Style="{StaticResource SettingsTextBoxStyle}"
+                                                         AutomationProperties.Name="Shortcut URL template"
+                                                         Text="{Binding UrlTemplate, UpdateSourceTrigger=PropertyChanged}"
+                                                         Margin="0,0,8,0" />
+                                                <Button Grid.Column="3"
+                                                        Style="{StaticResource GhostButtonStyle}"
+                                                        AutomationProperties.Name="Remove shortcut"
+                                                        Width="34"
+                                                        Height="34"
+                                                        Command="{Binding DataContext.RemoveShortcutCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                        CommandParameter="{Binding}"
+                                                        ToolTip="Remove shortcut">
+                                                    <TextBlock Style="{StaticResource IconTextStyle}" FontSize="14" Text="{x:Static icons:LucideIcons.Trash2}" />
+                                                </Button>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+
+                                <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                                    <Button Style="{StaticResource SecondaryButtonStyle}"
+                                            AutomationProperties.Name="Add shortcut"
+                                            Content="Add shortcut"
+                                            Height="34"
+                                            Margin="0,0,8,0"
+                                            Command="{Binding AddShortcutCommand}" />
+                                    <Button Style="{StaticResource GhostButtonStyle}"
+                                            AutomationProperties.Name="Reset shortcuts"
+                                            Content="Reset defaults"
+                                            Height="34"
+                                            Command="{Binding ResetShortcutsCommand}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
@@ -663,6 +750,193 @@
                                             Height="36"
                                             VerticalAlignment="Center"
                                             Click="OnImportClick" />
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource SettingsCardStyle}" Margin="0,14,0,0">
+                            <StackPanel>
+                                <TextBlock Text="Ad blocking" Style="{StaticResource SubheadingTextStyle}" />
+                                <TextBlock Text="EasyList and EasyPrivacy rules run locally. Each site can override the global switch."
+                                           Style="{StaticResource SettingsHintStyle}" />
+                                <Grid Margin="0,14,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="Block ads and trackers" Style="{StaticResource SettingsLabelStyle}" />
+                                        <TextBlock Text="{Binding AdBlockStateLabel}"
+                                                   Style="{StaticResource SettingsHintStyle}" />
+                                    </StackPanel>
+                                    <ToggleButton Grid.Column="1"
+                                                  AutomationProperties.Name="Block ads and trackers"
+                                                  Style="{StaticResource ToggleSwitchStyle}"
+                                                  IsChecked="{Binding AdBlockEnabled, Mode=TwoWay}"
+                                                  VerticalAlignment="Center" />
+                                </Grid>
+
+                                <Border Style="{StaticResource DividerStyle}" />
+
+                                <TextBlock Text="{Binding AdBlockRuleSummary}" Style="{StaticResource CaptionTextStyle}" />
+                                <TextBlock Text="{Binding AdBlockUpdatedLabel, StringFormat=Last updated: {0}}"
+                                           Style="{StaticResource SettingsHintStyle}" />
+                                <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                    <Button Style="{StaticResource SecondaryButtonStyle}"
+                                            AutomationProperties.Name="Update filter lists"
+                                            Content="Update filter lists"
+                                            Height="34"
+                                            Margin="0,0,8,0"
+                                            IsEnabled="{Binding IsUpdatingAdBlock, Converter={StaticResource InverseBoolConverter}}"
+                                            Command="{Binding UpdateAdBlockListsCommand}" />
+                                    <Button Style="{StaticResource GhostButtonStyle}"
+                                            AutomationProperties.Name="Refresh filter status"
+                                            Content="Refresh status"
+                                            Height="34"
+                                            Command="{Binding RefreshAdBlockStatusCommand}" />
+                                </StackPanel>
+                                <TextBlock Text="{Binding AdBlockUpdateMessage}"
+                                           Style="{StaticResource SettingsHintStyle}"
+                                           TextWrapping="Wrap"
+                                           Margin="0,8,0,0" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource SettingsCardStyle}" Margin="0,14,0,0">
+                            <StackPanel>
+                                <TextBlock Text="Google Translate" Style="{StaticResource SubheadingTextStyle}" />
+                                <TextBlock Text="Translation is opt-in. When enabled, the current page URL is sent to Google through the translate.goog proxy."
+                                           Style="{StaticResource SettingsHintStyle}"
+                                           TextWrapping="Wrap" />
+                                <Grid Margin="0,14,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="Enable translation" Style="{StaticResource SettingsLabelStyle}" />
+                                        <TextBlock Text="Adds Translate to the page menu and address commands."
+                                                   Style="{StaticResource SettingsHintStyle}" />
+                                    </StackPanel>
+                                    <ToggleButton Grid.Column="1"
+                                                  AutomationProperties.Name="Enable Google Translate"
+                                                  Style="{StaticResource ToggleSwitchStyle}"
+                                                  IsChecked="{Binding TranslateEnabled, Mode=TwoWay}"
+                                                  VerticalAlignment="Center" />
+                                </Grid>
+
+                                <Border Style="{StaticResource DividerStyle}" />
+
+                                <TextBlock Text="Preferred language" Style="{StaticResource SettingsLabelStyle}" />
+                                <ComboBox Margin="0,8,0,0"
+                                          Width="240"
+                                          HorizontalAlignment="Left"
+                                          AutomationProperties.Name="Preferred translation language"
+                                          Style="{StaticResource SettingsComboBoxStyle}"
+                                          ItemsSource="{Binding TranslateLanguageOptions}"
+                                          DisplayMemberPath="Label"
+                                          SelectedValuePath="Value"
+                                          SelectedValue="{Binding TranslateLanguage, Mode=TwoWay}" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource SettingsCardStyle}" Margin="0,14,0,0">
+                            <StackPanel>
+                                <TextBlock Text="Passwords" Style="{StaticResource SubheadingTextStyle}" />
+                                <TextBlock Text="Logins are stored in an encrypted SQLCipher vault. The database key is protected with Windows DPAPI and can require Windows Hello."
+                                           Style="{StaticResource SettingsHintStyle}"
+                                           TextWrapping="Wrap" />
+
+                                <Grid Margin="0,14,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Auto-lock" Style="{StaticResource SettingsLabelStyle}" />
+                                    <ComboBox Grid.Column="1"
+                                              Width="160"
+                                              AutomationProperties.Name="Vault auto-lock"
+                                              Style="{StaticResource SettingsComboBoxStyle}"
+                                              ItemsSource="{Binding VaultAutoLockOptions}"
+                                              DisplayMemberPath="Label"
+                                              SelectedValuePath="Value"
+                                              SelectedValue="{Binding VaultAutoLockMinutes, Mode=TwoWay}" />
+                                </Grid>
+
+                                <Border Style="{StaticResource DividerStyle}" />
+
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="Require Windows Hello to unlock" Style="{StaticResource SettingsLabelStyle}" />
+                                        <TextBlock Text="Falls back to DPAPI when Hello is not configured."
+                                                   Style="{StaticResource SettingsHintStyle}" />
+                                    </StackPanel>
+                                    <ToggleButton Grid.Column="1"
+                                                  AutomationProperties.Name="Require Windows Hello to unlock"
+                                                  Style="{StaticResource ToggleSwitchStyle}"
+                                                  IsChecked="{Binding VaultRequireHelloOnUnlock, Mode=TwoWay}"
+                                                  VerticalAlignment="Center" />
+                                </Grid>
+
+                                <Border Style="{StaticResource DividerStyle}" />
+
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="Require Windows Hello before filling" Style="{StaticResource SettingsLabelStyle}" />
+                                        <TextBlock Text="Ask for verification each time a saved login is filled."
+                                                   Style="{StaticResource SettingsHintStyle}" />
+                                    </StackPanel>
+                                    <ToggleButton Grid.Column="1"
+                                                  AutomationProperties.Name="Require Windows Hello before filling"
+                                                  Style="{StaticResource ToggleSwitchStyle}"
+                                                  IsChecked="{Binding VaultRequireHelloBeforeFill, Mode=TwoWay}"
+                                                  VerticalAlignment="Center" />
+                                </Grid>
+
+                                <Border Style="{StaticResource DividerStyle}" />
+
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="Offer to save logins" Style="{StaticResource SettingsLabelStyle}" />
+                                        <TextBlock Text="Ask after a sign-in form is submitted. Never offered in private tabs."
+                                                   Style="{StaticResource SettingsHintStyle}" />
+                                    </StackPanel>
+                                    <ToggleButton Grid.Column="1"
+                                                  AutomationProperties.Name="Offer to save logins"
+                                                  Style="{StaticResource ToggleSwitchStyle}"
+                                                  IsChecked="{Binding VaultSaveLoginPrompts, Mode=TwoWay}"
+                                                  VerticalAlignment="Center" />
+                                </Grid>
+
+                                <Border Style="{StaticResource DividerStyle}" />
+
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="Clear copied passwords" Style="{StaticResource SettingsLabelStyle}" />
+                                        <TextBlock Text="Remove a password from the clipboard 30 seconds after copying."
+                                                   Style="{StaticResource SettingsHintStyle}" />
+                                    </StackPanel>
+                                    <ToggleButton Grid.Column="1"
+                                                  AutomationProperties.Name="Clear copied passwords"
+                                                  Style="{StaticResource ToggleSwitchStyle}"
+                                                  IsChecked="{Binding VaultClearClipboardAfterCopy, Mode=TwoWay}"
+                                                  VerticalAlignment="Center" />
                                 </Grid>
                             </StackPanel>
                         </Border>

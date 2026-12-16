@@ -2,7 +2,7 @@
 
 A fast, lightweight, privacy-first Windows desktop browser built with C#, .NET 10, WPF, and Microsoft Edge WebView2.
 
-**Status:** Milestone 2 (spaces, profiles, tab organization, and window features) complete and verified; Milestone 3 in progress. See [docs/PLAN.md](docs/PLAN.md) for the full v1.0.0 scope and [docs/M2_FIX_VERIFICATION.md](docs/M2_FIX_VERIFICATION.md) for the M2 verification report.
+**Status:** Milestone 3 (page tools, customization, and the encrypted vault) complete and verified; Milestone 4 next. See [docs/PLAN.md](docs/PLAN.md) for the full v1.0.0 scope and [docs/M3_FIX_VERIFICATION.md](docs/M3_FIX_VERIFICATION.md) for the M3 verification report.
 
 ## Requirements
 
@@ -55,6 +55,17 @@ dotnet test tests/PrismBolt.Tests/PrismBolt.Tests.csproj -c Debug
 - Tab sleep, configurable idle auto-close, keep site awake, and the What's Playing panel.
 - Compact window for external links, single-instance URL forwarding, mouse back/forward buttons, and the Quick Import wizard for bookmarks/history.
 - Responsive toolbar density, accessible dialogs with safe destructive defaults, and the "no tabs on startup" rule preserved.
+
+## Milestone 3 highlights
+
+- Ad blocking from bundled EasyList/EasyPrivacy rules (request + cosmetic filtering), with a live counter, per-site toggle, and manual list updates.
+- Hide Anything element picker and per-site hidden selectors, custom CSS, darken mode, and remembered zoom.
+- Reading mode, a built-in Markdown viewer for `.md` URLs, and viewport or full-page captures.
+- Opt-in Google Translate through the `translate.goog` proxy with per-site language rules.
+- `:` address commands, keyword shortcuts, and Google/Bing/DuckDuckGo suggestions; suggestions never appear in private tabs.
+- WebView2-native Chrome extensions plus a userscript loader, both disabled in private tabs.
+- Encrypted SQLCipher password vault with DPAPI-wrapped key and Windows Hello gate when available; CRUD, Google CSV import, gesture-driven fill, save-login prompt, and clipboard auto-clear.
+- Custom fonts with live rescan, Alt+Click link previews, and strict private-tab isolation across page tools and credentials.
 
 ## Keyboard shortcuts (Milestone 1)
 

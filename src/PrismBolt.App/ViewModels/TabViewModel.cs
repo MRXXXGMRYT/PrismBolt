@@ -89,6 +89,42 @@ public sealed partial class TabViewModel : ObservableObject
     [ObservableProperty]
     private long? _groupId;
 
+    /// <summary>Requests blocked by the ad filter on the current page load.</summary>
+    [ObservableProperty]
+    private int _blockedCount;
+
+    [ObservableProperty]
+    private bool _isReaderMode;
+
+    /// <summary>Set when this tab was sent through Google Translate; used by "Show original".</summary>
+    [ObservableProperty]
+    private string? _translatedFromUrl;
+
+    /// <summary>Whether ad blocking currently applies to this page's origin.</summary>
+    [ObservableProperty]
+    private bool _isAdBlockActive = true;
+
+    public string BlockedCountLabel => BlockedCount > 0
+        ? BlockedCount > 999 ? "999+" : BlockedCount.ToString("N0", System.Globalization.CultureInfo.CurrentCulture)
+        : string.Empty;
+
+    public bool HasBlockedRequests => BlockedCount > 0;
+
+    public string SiteOrigin => PrismBolt.Core.Services.SiteOrigin.GetOrigin(Url);
+
+    public string SiteHostLabel
+    {
+        get
+        {
+            var origin = SiteOrigin;
+            return origin.Length > 0 && Uri.TryCreate(origin, UriKind.Absolute, out var uri) ? uri.Host : HostLabel;
+        }
+    }
+
+    public bool IsTranslated => TranslatedFromUrl is not null && TranslateUrl.IsTranslated(Url);
+
+    public bool CanUsePageTools => !IsHomeVisible && !HasError && !string.IsNullOrWhiteSpace(Url);
+
     public TabViewModel(MainViewModel owner, bool isPrivate = false)
     {
         Owner = owner;
@@ -174,11 +210,31 @@ public sealed partial class TabViewModel : ObservableObject
         OnPropertyChanged(nameof(MediaDisplayTitle));
         OnPropertyChanged(nameof(MediaDisplayArtist));
         OnPropertyChanged(nameof(CanBookmark));
+        OnPropertyChanged(nameof(SiteOrigin));
+        OnPropertyChanged(nameof(SiteHostLabel));
+        OnPropertyChanged(nameof(IsTranslated));
+        OnPropertyChanged(nameof(CanUsePageTools));
     }
 
-    partial void OnIsHomeVisibleChanged(bool value) => OnPropertyChanged(nameof(CanBookmark));
+    partial void OnBlockedCountChanged(int value)
+    {
+        OnPropertyChanged(nameof(BlockedCountLabel));
+        OnPropertyChanged(nameof(HasBlockedRequests));
+    }
 
-    partial void OnErrorMessageChanged(string? value) => OnPropertyChanged(nameof(HasError));
+    partial void OnTranslatedFromUrlChanged(string? value) => OnPropertyChanged(nameof(IsTranslated));
+
+    partial void OnIsHomeVisibleChanged(bool value)
+    {
+        OnPropertyChanged(nameof(CanBookmark));
+        OnPropertyChanged(nameof(CanUsePageTools));
+    }
+
+    partial void OnErrorMessageChanged(string? value)
+    {
+        OnPropertyChanged(nameof(HasError));
+        OnPropertyChanged(nameof(CanUsePageTools));
+    }
 
     partial void OnHasMediaChanged(bool value) => OnPropertyChanged(nameof(IsPlayingMedia));
 

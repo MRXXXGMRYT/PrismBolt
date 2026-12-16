@@ -162,6 +162,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         FaviconCacheService favicons,
         LiveFeedService liveFeeds,
         PowerKeepAwakeService power,
+        AdBlockService adBlock,
+        VaultService vault,
         FileLogger log)
     {
         _settings = settings;
@@ -173,11 +175,14 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _liveFeeds = liveFeeds;
         _power = power;
         _log = log;
+        _adBlock = adBlock;
+        _vault = vault;
 
         _clockTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(10) };
         _clockTimer.Tick += (_, _) => UpdateClock();
         _maintenanceTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(30) };
         _maintenanceTimer.Tick += (_, _) => _ = RunMaintenanceAsync();
+        InitializeTools();
     }
 
     public void Initialize()
@@ -265,6 +270,14 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             }
         }
 
+        if (newValue is null)
+        {
+            // The address bar is focused after closing the last tab, so the
+            // focused-state guard in UpdateActiveDerived would keep the closed
+            // tab's URL visible. Clear it explicitly before the refocus.
+            IsAddressBarFocused = false;
+        }
+
         UpdatePaneVisibility();
         UpdateActiveDerived();
         OnPropertyChanged(nameof(ShowRecentSection));
@@ -284,6 +297,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     {
         if (!value)
         {
+            HideAddressSuggestions();
             AddressText = ActiveTab?.Url ?? string.Empty;
         }
     }
@@ -339,6 +353,13 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             case nameof(TabViewModel.ErrorMessage):
                 RaiseActiveFlags();
                 break;
+            case nameof(TabViewModel.BlockedCount):
+            case nameof(TabViewModel.IsReaderMode):
+            case nameof(TabViewModel.IsTranslated):
+            case nameof(TabViewModel.IsAdBlockActive):
+            case nameof(TabViewModel.SiteOrigin):
+                RaisePageToolFlags();
+                break;
         }
     }
 
@@ -354,6 +375,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(CanKeepAwake));
         OnPropertyChanged(nameof(ShowRecentSection));
         OnPropertyChanged(nameof(ShowFrequentSection));
+        RaisePageToolFlags();
     }
 
     private void UpdateActiveDerived()
@@ -724,6 +746,17 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         if (string.IsNullOrWhiteSpace(input))
         {
             return;
+        }
+
+        if (AddressCommands.TryParse(input, out var command, out var argument))
+        {
+            ExecuteAddressCommand(command.Id, argument);
+            return;
+        }
+
+        if (SiteShortcutMatcher.TryResolve(input, _settings.Current.Search.Shortcuts, out var shortcutUrl))
+        {
+            input = shortcutUrl;
         }
 
         var target = AddressParser.Parse(input, ResolveEngine());
@@ -1117,6 +1150,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
 
         _disposed = true;
+        DisposeTools();
         _clockTimer.Stop();
         _maintenanceTimer.Stop();
         _settings.Changed -= OnSettingsChanged;

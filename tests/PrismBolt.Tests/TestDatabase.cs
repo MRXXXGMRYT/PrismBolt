@@ -1,4 +1,3 @@
-using Microsoft.Data.Sqlite;
 using PrismBolt.Data;
 
 namespace PrismBolt.Tests;
@@ -24,7 +23,7 @@ internal sealed class TestDatabase : IDisposable
 
     public void Dispose()
     {
-        SqliteConnection.ClearAllPools();
+        SqlitePools.ClearAll();
         try
         {
             Directory.Delete(TempDirectory, recursive: true);

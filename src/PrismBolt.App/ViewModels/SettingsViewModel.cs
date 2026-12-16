@@ -1,4 +1,5 @@
-﻿using System.Diagnostics;
+﻿using System.Collections.ObjectModel;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Reflection;
@@ -18,14 +19,60 @@ public sealed record SettingOption<T>(T Value, string Label)
     public override string ToString() => Label;
 }
 
+public sealed partial class SiteShortcutRow : ObservableObject
+{
+    [ObservableProperty]
+    private string _keyword = string.Empty;
+
+    [ObservableProperty]
+    private string _name = string.Empty;
+
+    [ObservableProperty]
+    private string _urlTemplate = string.Empty;
+
+    public static SiteShortcutRow From(SiteShortcut shortcut) => new()
+    {
+        Keyword = shortcut.Keyword,
+        Name = shortcut.Name,
+        UrlTemplate = shortcut.UrlTemplate,
+    };
+
+    public SiteShortcut ToModel() => new()
+    {
+        Keyword = Keyword.Trim().TrimStart('!'),
+        Name = Name.Trim(),
+        UrlTemplate = UrlTemplate.Trim(),
+    };
+}
+
 public sealed record AccentPreset(string Name, string Hex);
 
 public sealed partial class SettingsViewModel : ObservableObject
 {
     private readonly SettingsService _settings;
+    private readonly AdBlockService _adBlock;
+    private readonly ThemeService _themeService;
     private readonly AppPaths _paths;
     private readonly FileLogger _log;
     private readonly AppSettings _draft;
+
+    private static readonly int[] VaultAutoLockValues = [1, 5, 15, 30, 60, 120, 240];
+
+    public IReadOnlyList<SettingOption<int>> VaultAutoLockOptions { get; } =
+    [
+        new(1, "1 minute"),
+        new(5, "5 minutes"),
+        new(15, "15 minutes"),
+        new(30, "30 minutes"),
+        new(60, "1 hour"),
+        new(120, "2 hours"),
+        new(240, "4 hours"),
+    ];
+
+    public IReadOnlyList<SettingOption<string>> TranslateLanguageOptions { get; } =
+        TranslateUrl.Languages.Select(l => new SettingOption<string>(l.Code, l.Label)).ToList();
+
+    public ObservableCollection<SiteShortcutRow> Shortcuts { get; } = new();
 
     public IReadOnlyList<SettingOption<ThemeMode>> ThemeOptions { get; } =
     [
@@ -80,7 +127,7 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     private static readonly int[] IdleCloseValues = [0, 5, 15, 30, 60, 120];
 
-    public IReadOnlyList<string> FontOptions { get; }
+    public ObservableCollection<string> FontOptions { get; }
 
     public IReadOnlyList<AccentPreset> AccentPresets { get; } =
     [
@@ -193,6 +240,43 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     private string? _validationError;
 
+    [ObservableProperty]
+    private bool _adBlockEnabled;
+
+    [ObservableProperty]
+    private bool _isUpdatingAdBlock;
+
+    [ObservableProperty]
+    private string _adBlockUpdateMessage = string.Empty;
+
+    [ObservableProperty]
+    private bool _translateEnabled;
+
+    [ObservableProperty]
+    private string _translateLanguage = "en";
+
+    [ObservableProperty]
+    private bool _vaultRequireHelloOnUnlock;
+
+    [ObservableProperty]
+    private bool _vaultRequireHelloBeforeFill;
+
+    [ObservableProperty]
+    private bool _vaultSaveLoginPrompts;
+
+    [ObservableProperty]
+    private bool _vaultClearClipboardAfterCopy;
+
+    [ObservableProperty]
+    private int _vaultAutoLockMinutes = 15;
+
+    public string AdBlockRuleSummary =>
+        $"{_adBlock.NetworkRuleCount:N0} network and {_adBlock.CosmeticRuleCount:N0} cosmetic rules";
+
+    public string AdBlockUpdatedLabel => _adBlock.LastUpdatedLabel;
+
+    public string AdBlockStateLabel => _adBlock.IsReady ? "Lists loaded" : "Lists are still loading";
+
     public bool IsCustomEngine => Engine == SearchEngineKind.Custom;
 
     public bool IsImageWallpaper => WallpaperMode == WallpaperKind.Image;
@@ -221,13 +305,20 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     public event EventHandler? Cancelled;
 
-    public SettingsViewModel(SettingsService settings, ThemeService theme, AppPaths paths, FileLogger log)
+    public SettingsViewModel(
+        SettingsService settings,
+        AdBlockService adBlock,
+        ThemeService theme,
+        AppPaths paths,
+        FileLogger log)
     {
         _settings = settings;
+        _adBlock = adBlock;
+        _themeService = theme;
         _paths = paths;
         _log = log;
         _draft = SettingsStore.Clone(settings.Current);
-        FontOptions = theme.AvailableFonts;
+        FontOptions = new ObservableCollection<string>(theme.AvailableFonts);
         LoadFrom(_draft);
     }
 
@@ -272,6 +363,41 @@ public sealed partial class SettingsViewModel : ObservableObject
         SleepInactiveTabs = s.Behavior.SleepInactiveTabs;
         AutoCloseIdleMinutes = MapIdleCloseMinutes(s.Behavior.AutoCloseIdleMinutes);
         OpenExternalLinksInCompactWindow = s.Behavior.OpenExternalLinksInCompactWindow;
+
+        AdBlockEnabled = s.AdBlock.Enabled;
+        TranslateEnabled = s.Translate.Enabled;
+        TranslateLanguage = string.IsNullOrWhiteSpace(s.Translate.PreferredLanguage)
+            ? "en"
+            : s.Translate.PreferredLanguage;
+
+        VaultRequireHelloOnUnlock = s.Vault.RequireHelloOnUnlock;
+        VaultRequireHelloBeforeFill = s.Vault.RequireHelloBeforeFill;
+        VaultSaveLoginPrompts = s.Vault.SaveLoginPrompts;
+        VaultClearClipboardAfterCopy = s.Vault.ClearClipboardAfterCopy;
+        VaultAutoLockMinutes = MapVaultAutoLock(s.Vault.AutoLockMinutes);
+
+        Shortcuts.Clear();
+        foreach (var shortcut in s.Search.Shortcuts)
+        {
+            Shortcuts.Add(SiteShortcutRow.From(shortcut));
+        }
+    }
+
+    private static int MapVaultAutoLock(int minutes)
+    {
+        var best = VaultAutoLockValues[0];
+        var bestDelta = int.MaxValue;
+        foreach (var value in VaultAutoLockValues)
+        {
+            var delta = Math.Abs(minutes - value);
+            if (delta < bestDelta)
+            {
+                bestDelta = delta;
+                best = value;
+            }
+        }
+
+        return best;
     }
 
     private static int MapIdleCloseMinutes(int minutes)
@@ -440,6 +566,62 @@ public sealed partial class SettingsViewModel : ObservableObject
         result.Behavior.AutoCloseIdleMinutes = AutoCloseIdleMinutes;
         result.Behavior.OpenExternalLinksInCompactWindow = OpenExternalLinksInCompactWindow;
 
+        result.AdBlock.Enabled = AdBlockEnabled;
+        result.Translate.Enabled = TranslateEnabled;
+        result.Translate.PreferredLanguage = TranslateUrl.TryNormalizeLanguage(TranslateLanguage, out var translateLanguage)
+            ? translateLanguage
+            : "en";
+
+        result.Vault.RequireHelloOnUnlock = VaultRequireHelloOnUnlock;
+        result.Vault.RequireHelloBeforeFill = VaultRequireHelloBeforeFill;
+        result.Vault.SaveLoginPrompts = VaultSaveLoginPrompts;
+        result.Vault.ClearClipboardAfterCopy = VaultClearClipboardAfterCopy;
+        result.Vault.AutoLockMinutes = VaultAutoLockMinutes;
+
+        var shortcuts = new List<SiteShortcut>();
+        var keywords = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var row in Shortcuts)
+        {
+            var shortcut = row.ToModel();
+            if (shortcut.Keyword.Length == 0 && shortcut.UrlTemplate.Length == 0)
+            {
+                continue;
+            }
+
+            if (shortcut.Keyword.Length == 0)
+            {
+                ValidationError = "Every site shortcut needs a keyword.";
+                return;
+            }
+
+            if (shortcut.Keyword.Contains(' ') || shortcut.Keyword.Contains('.') || shortcut.Keyword.Contains('/'))
+            {
+                ValidationError = $"The shortcut keyword \"{shortcut.Keyword}\" cannot contain spaces, dots, or slashes.";
+                return;
+            }
+
+            if (!keywords.Add(shortcut.Keyword))
+            {
+                ValidationError = $"The shortcut keyword \"{shortcut.Keyword}\" is used more than once.";
+                return;
+            }
+
+            if (!IsHttpUrlTemplate(shortcut.UrlTemplate))
+            {
+                ValidationError = $"The shortcut \"{shortcut.Keyword}\" needs an http:// or https:// URL template with {{query}}.";
+                return;
+            }
+
+            if (!shortcut.UrlTemplate.Contains("{query}", StringComparison.Ordinal))
+            {
+                ValidationError = $"The shortcut \"{shortcut.Keyword}\" URL template must include {{query}}.";
+                return;
+            }
+
+            shortcuts.Add(shortcut);
+        }
+
+        result.Search.Shortcuts = shortcuts;
         result.Normalize();
 
         if (!_settings.Save(result))
@@ -466,6 +648,160 @@ public sealed partial class SettingsViewModel : ObservableObject
         {
             _log.Warn($"Could not open data folder: {ex.Message}");
         }
+    }
+
+    [RelayCommand]
+    private void AddShortcut() => Shortcuts.Add(new SiteShortcutRow
+    {
+        Keyword = string.Empty,
+        Name = string.Empty,
+        UrlTemplate = "https://example.com/search?q={query}",
+    });
+
+    [RelayCommand]
+    private void RemoveShortcut(SiteShortcutRow? row)
+    {
+        if (row is not null)
+        {
+            Shortcuts.Remove(row);
+        }
+    }
+
+    [RelayCommand]
+    private void ResetShortcuts()
+    {
+        Shortcuts.Clear();
+        foreach (var shortcut in SiteShortcutDefaults.Create())
+        {
+            Shortcuts.Add(SiteShortcutRow.From(shortcut));
+        }
+    }
+
+    [RelayCommand]
+    private async Task UpdateAdBlockListsAsync()
+    {
+        if (IsUpdatingAdBlock)
+        {
+            return;
+        }
+
+        IsUpdatingAdBlock = true;
+        ValidationError = null;
+        AdBlockUpdateMessage = "Updating filter lists…";
+        try
+        {
+            var result = await _adBlock.UpdateListsAsync().ConfigureAwait(true);
+            AdBlockUpdateMessage = result.Message;
+            if (!result.Success)
+            {
+                ValidationError = result.Message;
+            }
+        }
+        finally
+        {
+            IsUpdatingAdBlock = false;
+            OnPropertyChanged(nameof(AdBlockRuleSummary));
+            OnPropertyChanged(nameof(AdBlockUpdatedLabel));
+            OnPropertyChanged(nameof(AdBlockStateLabel));
+        }
+    }
+
+    [RelayCommand]
+    private void RefreshAdBlockStatus()
+    {
+        OnPropertyChanged(nameof(AdBlockRuleSummary));
+        OnPropertyChanged(nameof(AdBlockUpdatedLabel));
+        OnPropertyChanged(nameof(AdBlockStateLabel));
+        AdBlockUpdateMessage = _adBlock.LastError.Length > 0
+            ? _adBlock.LastError
+            : AdBlockStateLabel;
+    }
+
+    [RelayCommand]
+    private void AddCustomFont()
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "Install a font",
+            Filter = "Font files (*.ttf;*.otf;*.ttc)|*.ttf;*.otf;*.ttc|All files (*.*)|*.*",
+            CheckFileExists = true,
+            Multiselect = true,
+        };
+
+        if (dialog.ShowDialog() != true)
+        {
+            return;
+        }
+
+        try
+        {
+            Directory.CreateDirectory(_paths.FontsDirectory);
+            foreach (var path in dialog.FileNames)
+            {
+                var name = Path.GetFileName(path);
+                if (string.IsNullOrWhiteSpace(name))
+                {
+                    continue;
+                }
+
+                var target = Path.Combine(_paths.FontsDirectory, name);
+                var index = 2;
+                while (File.Exists(target)
+                       && !string.Equals(Path.GetFullPath(path), Path.GetFullPath(target), StringComparison.OrdinalIgnoreCase))
+                {
+                    target = Path.Combine(
+                        _paths.FontsDirectory,
+                        $"{Path.GetFileNameWithoutExtension(name)} ({index}){Path.GetExtension(name)}");
+                    index++;
+                }
+
+                if (!string.Equals(Path.GetFullPath(path), Path.GetFullPath(target), StringComparison.OrdinalIgnoreCase))
+                {
+                    File.Copy(path, target, overwrite: true);
+                }
+            }
+
+            RefreshFontOptions();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            ValidationError = "The font could not be installed: " + ex.Message;
+        }
+    }
+
+    [RelayCommand]
+    private void RescanCustomFonts() => RefreshFontOptions();
+
+    [RelayCommand]
+    private void OpenFontsFolder()
+    {
+        try
+        {
+            Directory.CreateDirectory(_paths.FontsDirectory);
+            Process.Start(new ProcessStartInfo(_paths.FontsDirectory) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            _log.Warn($"Could not open the fonts folder: {ex.Message}");
+        }
+    }
+
+    private void RefreshFontOptions()
+    {
+        _themeService.RescanCustomFonts();
+        var current = UiFont;
+        FontOptions.Clear();
+        foreach (var font in _themeService.AvailableFonts)
+        {
+            FontOptions.Add(font);
+        }
+
+        if (!string.IsNullOrWhiteSpace(current) && !FontOptions.Contains(current))
+        {
+            FontOptions.Add(current);
+        }
+
+        UiFont = current;
     }
 
     private static bool TryNormalizeColor(string? input, out string normalized)

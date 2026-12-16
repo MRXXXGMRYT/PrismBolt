@@ -89,11 +89,14 @@ public partial class App : Application
             services.AddSingleton<ProfileService>();
             services.AddSingleton<SettingsService>();
             services.AddSingleton<ProfileDataService>();
-            services.AddSingleton(_ => new ThemeService(this));
+            services.AddSingleton(sp => new ThemeService(this, sp.GetRequiredService<AppPaths>()));
             services.AddSingleton<WebViewEnvironmentService>();
             services.AddSingleton<FaviconCacheService>();
             services.AddSingleton<LiveFeedService>();
             services.AddSingleton<PowerKeepAwakeService>();
+            services.AddSingleton<AdBlockService>();
+            services.AddSingleton<VaultService>();
+            services.AddSingleton<UserscriptService>();
             services.AddSingleton<MainViewModel>();
             services.AddTransient<SettingsViewModel>();
             services.AddTransient<SettingsWindow>();
@@ -103,6 +106,21 @@ public partial class App : Application
             Services = services.BuildServiceProvider();
             _log = Services.GetRequiredService<FileLogger>();
             _log.Info($"PrismBolt starting (OS {Environment.OSVersion.VersionString}, build {WindowEffects.WindowsBuild})");
+
+            // Per-site ad-block overrides must be queryable synchronously from the first
+            // request, so they are primed before any tab can navigate.
+            var profileData = Services.GetRequiredService<ProfileDataService>();
+            var adBlock = Services.GetRequiredService<AdBlockService>();
+            try
+            {
+                adBlock.ReplaceSiteOverrides(profileData.SiteSettings.ListAsync().GetAwaiter().GetResult());
+            }
+            catch (Exception ex)
+            {
+                _log.Warn($"Per-site ad-block overrides could not be loaded: {ex.Message}");
+            }
+
+            profileData.ProfileSwitched += (_, _) => _ = ReloadSiteOverridesAsync(profileData, adBlock);
 
             // Theme palette is installed before any window is created so DynamicResource lookups
             // resolve to the active theme from the very first frame.
@@ -130,6 +148,10 @@ public partial class App : Application
 
             var available = environments.IsRuntimeAvailable;
             _log.Info($"Main window shown; WebView2 runtime available: {available} ({environments.RuntimeVersion ?? "not found"})");
+
+            // Page-tool assets load in the background; browsing does not wait for them.
+            _ = Services.GetRequiredService<AdBlockService>().EnsureLoadedAsync();
+            _ = Services.GetRequiredService<UserscriptService>().ReloadAsync();
         }
         catch (Exception ex)
         {
@@ -140,6 +162,19 @@ public partial class App : Application
                 MessageBoxButton.OK,
                 MessageBoxImage.Error);
             Shutdown(1);
+        }
+    }
+
+    private async Task ReloadSiteOverridesAsync(ProfileDataService data, AdBlockService adBlock)
+    {
+        try
+        {
+            var settings = await data.SiteSettings.ListAsync().ConfigureAwait(true);
+            adBlock.ReplaceSiteOverrides(settings);
+        }
+        catch (Exception ex)
+        {
+            _log?.Warn($"Per-site ad-block overrides could not be reloaded: {ex.Message}");
         }
     }
 

@@ -34,4 +34,12 @@
     <None Include="Assets\Fonts\lucide\lucide.css" />
     <None Include="Assets\Fonts\minecraft\SOURCE.md" />
   </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="Assets\AdBlock\easylist.txt" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Assets\AdBlock\easyprivacy.txt" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Assets\Readability\Readability.js" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Assets\ThirdParty\*.txt" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Assets\THIRD-PARTY-NOTICES.md" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

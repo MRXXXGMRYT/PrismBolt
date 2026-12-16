@@ -11,6 +11,7 @@ public sealed class SiteSettings
     public string CustomCss { get; set; } = string.Empty;
     public bool DarkMode { get; set; }
     public bool KeepAwake { get; set; }
+    public bool AdBlockEnabled { get; set; } = true;
     public string TranslateLanguage { get; set; } = string.Empty;
     public string HiddenSelectors { get; set; } = string.Empty;
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;

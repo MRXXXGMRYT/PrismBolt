@@ -49,14 +49,12 @@ public sealed class BrowserDatabase
 
     public SqliteConnection OpenConnection()
     {
-        var connection = new SqliteConnection(_connectionString);
-        connection.Open();
-
-        using var pragma = connection.CreateCommand();
-        pragma.CommandText = "PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON;";
-        pragma.ExecuteNonQuery();
-
-        return connection;
+        return SqlitePools.Open(_connectionString, static connection =>
+        {
+            using var pragma = connection.CreateCommand();
+            pragma.CommandText = "PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON;";
+            pragma.ExecuteNonQuery();
+        });
     }
 
     public int GetSchemaVersion()
@@ -213,6 +211,9 @@ public sealed class BrowserDatabase
                 completed_at INTEGER
             );
             CREATE INDEX ix_downloads_started ON downloads (started_at DESC, id DESC);
+            """),
+        new(3, """
+            ALTER TABLE site_settings ADD COLUMN ad_block_enabled INTEGER NOT NULL DEFAULT 1;
             """),
     ];
 

@@ -53,6 +53,8 @@ public sealed class AppSettings
     public PrivacySettings Privacy { get; set; } = new();
     public BehaviorSettings Behavior { get; set; } = new();
     public FontSettings Fonts { get; set; } = new();
+    public AdBlockSettings AdBlock { get; set; } = new();
+    public TranslateSettings Translate { get; set; } = new();
     public SyncSettings Sync { get; set; } = new();
     public McpSettings Mcp { get; set; } = new();
     public VaultSettings Vault { get; set; } = new();
@@ -66,6 +68,8 @@ public sealed class AppSettings
         Privacy ??= new PrivacySettings();
         Behavior ??= new BehaviorSettings();
         Fonts ??= new FontSettings();
+        AdBlock ??= new AdBlockSettings();
+        Translate ??= new TranslateSettings();
         Sync ??= new SyncSettings();
         Mcp ??= new McpSettings();
         Vault ??= new VaultSettings();
@@ -85,8 +89,24 @@ public sealed class AppSettings
         Search.CustomName ??= string.Empty;
         Search.CustomUrlTemplate ??= string.Empty;
         Search.CustomSuggestionsUrl ??= string.Empty;
+        Search.Shortcuts ??= new List<SiteShortcut>();
+        foreach (var shortcut in Search.Shortcuts)
+        {
+            shortcut.Keyword = shortcut.Keyword?.Trim().TrimStart('!') ?? string.Empty;
+            shortcut.UrlTemplate = shortcut.UrlTemplate?.Trim() ?? string.Empty;
+            shortcut.Name = shortcut.Name?.Trim() ?? string.Empty;
+        }
+
+        Search.Shortcuts.RemoveAll(s => string.IsNullOrWhiteSpace(s.Keyword) || string.IsNullOrWhiteSpace(s.UrlTemplate));
 
         Fonts.UiFont = string.IsNullOrWhiteSpace(Fonts.UiFont) ? "Geist" : Fonts.UiFont;
+        Fonts.CustomFonts ??= new List<string>();
+
+        AdBlock.LastUpdateUtc ??= string.Empty;
+
+        Translate.PreferredLanguage = string.IsNullOrWhiteSpace(Translate.PreferredLanguage)
+            ? "en"
+            : Translate.PreferredLanguage.Trim();
 
         Sync.FolderPath ??= string.Empty;
         Sync.IntervalMinutes = Math.Clamp(Sync.IntervalMinutes, 1, 1440);
@@ -130,6 +150,31 @@ public sealed class SearchSettings
     public string CustomUrlTemplate { get; set; } = string.Empty;
     public string CustomSuggestionsUrl { get; set; } = string.Empty;
     public bool SuggestionsEnabled { get; set; } = true;
+
+    /// <summary>
+    /// Keyword shortcuts, e.g. <c>w cats</c>. Templates use {query}; a leading ! on a
+    /// keyword is optional in the address bar.
+    /// </summary>
+    public List<SiteShortcut> Shortcuts { get; set; } = SiteShortcutDefaults.Create();
+}
+
+public sealed class SiteShortcut
+{
+    public string Keyword { get; set; } = string.Empty;
+    public string UrlTemplate { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+}
+
+public static class SiteShortcutDefaults
+{
+    public static List<SiteShortcut> Create() =>
+    [
+        new() { Keyword = "w", Name = "Wikipedia", UrlTemplate = "https://en.wikipedia.org/w/index.php?search={query}" },
+        new() { Keyword = "gh", Name = "GitHub", UrlTemplate = "https://github.com/search?q={query}" },
+        new() { Keyword = "yt", Name = "YouTube", UrlTemplate = "https://www.youtube.com/results?search_query={query}" },
+        new() { Keyword = "mdn", Name = "MDN", UrlTemplate = "https://developer.mozilla.org/en-US/search?q={query}" },
+        new() { Keyword = "so", Name = "Stack Overflow", UrlTemplate = "https://stackoverflow.com/search?q={query}" },
+    ];
 }
 
 public sealed class PrivacySettings
@@ -171,6 +216,25 @@ public sealed class SyncSettings
     public string? LastSyncUtc { get; set; }
 }
 
+public sealed class AdBlockSettings
+{
+    /// <summary>Global ad-blocking switch; can be overridden per site.</summary>
+    public bool Enabled { get; set; } = true;
+
+    /// <summary>ISO 8601 timestamp of the last successful filter-list download.</summary>
+    public string LastUpdateUtc { get; set; } = string.Empty;
+}
+
+public sealed class TranslateSettings
+{
+    /// <summary>
+    /// Translation is opt-in because the page URL is sent to Google when enabled.
+    /// </summary>
+    public bool Enabled { get; set; }
+
+    public string PreferredLanguage { get; set; } = "en";
+}
+
 public sealed class McpSettings
 {
     public bool Enabled { get; set; } = true;
@@ -182,4 +246,6 @@ public sealed class VaultSettings
     public bool RequireHelloOnUnlock { get; set; } = true;
     public bool RequireHelloBeforeFill { get; set; } = true;
     public int AutoLockMinutes { get; set; } = 15;
+    public bool SaveLoginPrompts { get; set; } = true;
+    public bool ClearClipboardAfterCopy { get; set; } = true;
 }

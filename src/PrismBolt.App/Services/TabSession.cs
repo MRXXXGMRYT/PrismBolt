@@ -16,7 +16,7 @@ namespace PrismBolt.App.Services;
 /// Owns one WebView2 instance for one tab: navigation, history, favicons, private leases,
 /// downloads, media/find bridge, accelerators, and per-tab error state.
 /// </summary>
-public sealed class TabSession : IDisposable
+public sealed partial class TabSession : IDisposable
 {
     internal static readonly HashSet<CoreWebView2WebErrorStatus> ConnectionFallbackStatuses =
     [
@@ -67,6 +67,8 @@ public sealed class TabSession : IDisposable
         _favicons = services.GetRequiredService<FaviconCacheService>();
         _data = services.GetRequiredService<ProfileDataService>();
         _log = services.GetRequiredService<FileLogger>();
+        _adBlock = services.GetRequiredService<AdBlockService>();
+        _userscripts = services.GetRequiredService<UserscriptService>();
         _profileId = services.GetRequiredService<ProfileService>().ActiveProfileId;
         _isPrivate = tab.IsPrivate;
         _privateSessionKey = _isPrivate
@@ -82,7 +84,18 @@ public sealed class TabSession : IDisposable
             DefaultBackgroundColor = System.Drawing.Color.FromArgb(255, 12, 12, 14),
             Visibility = Visibility.Collapsed,
         };
+
+        _adBlock.EngineChanged += OnAdBlockEngineChanged;
+        _userscripts.Changed += OnUserscriptsChanged;
+        LoginCaptured += OnOwnerLoginCaptured;
+        LinkPeekRequested += OnOwnerLinkPeekRequested;
     }
+
+    private void OnOwnerLoginCaptured(object? sender, LoginCapturedEventArgs e) =>
+        _tab.Owner.HandleLoginCaptured(e);
+
+    private void OnOwnerLinkPeekRequested(object? sender, string url) =>
+        _tab.Owner.HandleLinkPeekRequested(url);
 
     public Task EnsureInitializedAsync()
     {
@@ -133,6 +146,8 @@ public sealed class TabSession : IDisposable
             WireCoreEvents();
             await InstallAcceleratorScriptAsync(executeInCurrentDocument: false);
             await InstallMediaScriptAsync(executeInCurrentDocument: false);
+            await InstallPageToolsScriptAsync(executeInCurrentDocument: false);
+            await ApplyUserscriptsAsync(executeInCurrentDocument: false);
 
             var initial = _tab.InitialTarget;
             _tab.InitialTarget = null;
@@ -506,6 +521,10 @@ public sealed class TabSession : IDisposable
         _tab.CanGoForward = false;
         _tab.IsBookmarked = false;
         _tab.IsSleeping = false;
+        _tab.BlockedCount = 0;
+        _tab.IsReaderMode = false;
+        _tab.TranslatedFromUrl = null;
+        _tab.IsAdBlockActive = _adBlock.IsEnabled;
         ResetMediaState();
         Resume();
         _tab.Owner.OnTabWentHome(_tab);
@@ -543,6 +562,7 @@ public sealed class TabSession : IDisposable
         {
             ApplyProfileSettings(_settings.Current);
             await InstallAcceleratorScriptAsync(executeInCurrentDocument: true);
+            await ApplyPageToolSettingsAsync();
         }
         catch (Exception ex)
         {
@@ -620,6 +640,8 @@ public sealed class TabSession : IDisposable
         _core.WindowCloseRequested += OnWindowCloseRequested;
         _core.ProcessFailed += OnProcessFailed;
         _core.DownloadStarting += OnDownloadStarting;
+        _core.WebResourceRequested += HandleWebResourceRequested;
+        _core.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All);
     }
 
     private void DetachCoreEvents()
@@ -642,6 +664,14 @@ public sealed class TabSession : IDisposable
         _core.WindowCloseRequested -= OnWindowCloseRequested;
         _core.ProcessFailed -= OnProcessFailed;
         _core.DownloadStarting -= OnDownloadStarting;
+        try
+        {
+            _core.WebResourceRequested -= HandleWebResourceRequested;
+            _core.RemoveWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All);
+        }
+        catch (ArgumentException)
+        {
+        }
     }
 
     private void OnDownloadStarting(object? sender, CoreWebView2DownloadStartingEventArgs e)
@@ -672,6 +702,13 @@ public sealed class TabSession : IDisposable
         _latestNavigationId = e.NavigationId;
         _currentNavigationUri = e.Uri;
         _historyRecordedForCurrent = false;
+        _tab.BlockedCount = 0;
+        _tab.IsReaderMode = false;
+        if (!TranslateUrl.IsTranslated(e.Uri))
+        {
+            _tab.TranslatedFromUrl = null;
+        }
+
         if (e.IsUserInitiated && !e.IsRedirected)
         {
             _fallbackEligible = false;
@@ -753,6 +790,7 @@ public sealed class TabSession : IDisposable
             }
 
             _tab.Owner.OnTabNavigationCompleted(_tab);
+            await PrepareSitePageAsync();
             await RefreshFaviconAsync();
             return;
         }
@@ -1031,6 +1069,15 @@ public sealed class TabSession : IDisposable
                     _tab.MediaArtist = root.TryGetProperty("artist", out var ar) ? ar.GetString() ?? string.Empty : string.Empty;
                     _tab.Owner.NotifyTabMediaChanged();
                     break;
+                case "peek":
+                    HandlePeekMessage(root.TryGetProperty("url", out var peekUrl) ? peekUrl.GetString() : null);
+                    break;
+                case "login":
+                    HandleLoginMessage(root);
+                    break;
+                case "picked":
+                    HandlePickedMessage(root.TryGetProperty("selector", out var picked) ? picked.GetString() : null);
+                    break;
             }
         }
         catch (JsonException)
@@ -1238,6 +1285,7 @@ public sealed class TabSession : IDisposable
         }
 
         _disposed = true;
+        DisposePageTools();
         try
         {
             DetachCoreEvents();

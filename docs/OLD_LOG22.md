@@ -1,0 +1,72 @@
+# LOG22 - Parallel test runs fail with ObjectDisposedException from SQLitePCL.sqlite3
+
+Status: **Open** (2026-12-16)
+Severity: **Major** (M3) - the test suite is not reliable under parallel load and the same pool-clearing pattern exists in the app (profile switch, profile delete, import cleanup, shutdown), where it can dispose a pooled native handle that another thread is using.
+Area: SQLite connection pooling - `src/PrismBolt.Data/BrowserDatabase.cs`, `src/PrismBolt.Data/VaultDatabase.cs`, `src/PrismBolt.Data/HistoryImporter.cs`, `src/PrismBolt.App/Services/ProfileDataService.cs`, test fixtures
+Found during: M3 final test verification (parallel stress runs).
+
+## Environment
+
+- Windows 10 22H2 (build 19045), PrismBolt Debug build, .NET 10.
+- Sequential test runs pass 326/326, repeatedly (26 consecutive passes before this report).
+- Reproduction requires four `dotnet test` processes running the same test assembly concurrently.
+
+## Reproduction
+
+1. Build the test project (`dotnet build PrismBolt.sln -c Debug -m:1`).
+2. Start four concurrent test runs of the same output:
+   `dotnet test tests\PrismBolt.Tests\PrismBolt.Tests.csproj -c Debug --no-build`.
+3. Repeat rounds of ten runs per job.
+
+Before the fix, three of the first ten concurrent runs failed; the failing test varied between runs.
+
+## Expected
+
+- Every concurrent run reports 326/326 passed; separate test processes do not interfere because each test uses its own temporary database.
+- Clearing an idle connection pool must never invalidate a connection another thread is opening or using.
+
+## Actual
+
+- Roughly 10-30% of runs under four-way load failed one test with:
+
+```
+System.ObjectDisposedException : Cannot access a disposed object.
+Object name: 'SQLitePCL.sqlite3'.
+   at System.Runtime.InteropServices.SafeHandle.DangerousAddRef(Boolean& success)
+   at SQLitePCL.SQLite3Provider_e_sqlcipher.SQLitePCL.ISQLite3Provider.sqlite3_prepare_v2(...)
+   at SQLitePCL.raw.sqlite3_prepare_v2(...)
+   at Microsoft.Data.Sqlite.SqliteCommand.PrepareAndEnumerateStatements()+MoveNext()
+   ...
+   at PrismBolt.Data.BrowserDatabase.OpenConnection()
+   at PrismBolt.Data.BookmarkRepository.AddAsync(...)
+```
+
+- Observed failing tests across rounds: `BookmarkRepositoryTests.AddFolderAndBookmarks_BuildsTree`, `BookmarkRepositoryTests.ImportAsync_ImportedTreeAndCounts`, `VaultDatabaseTests.KeyCanBeReopened`, `PasswordRepositoryTests.Update_MissingReturnsFalse`.
+- Sequential runs never failed.
+
+## Root cause
+
+- `Microsoft.Data.Sqlite` pools connections process-wide, including the native `SQLitePCL.sqlite3` handle.
+- Test fixtures, profile switching/deletion, history-import cleanup, and vault disposal call `SqliteConnection.ClearAllPools()` to release file locks.
+- `ClearAllPools()` can dispose an idle pooled native handle while another thread is renting/opening a connection from the same pool. When that connection is used, the first command hits the disposed handle and throws `ObjectDisposedException`.
+- The call sites and the opens were not synchronized, so the race window existed in both tests and the app.
+
+## Resolution
+
+- Added `src/PrismBolt.Data/SqlitePools.cs`, a process-wide gate:
+  - `SqlitePools.Open(connectionString, configure)` opens the connection and runs its initial PRAGMAs/key verification while holding the gate.
+  - `SqlitePools.ClearAll()` calls `SqliteConnection.ClearAllPools()` under the same gate.
+- Routed every pooled open (`BrowserDatabase.OpenConnection`, `VaultDatabase.OpenConnection`) and every pool clear (`ProfileDataService` switch/delete/dispose, `HistoryImporter` cleanup, `VaultDatabase.Dispose`, and all test fixtures) through `SqlitePools`.
+- No other behavior changed; pooling stays enabled.
+
+## Verification
+
+- Sequential run: 326/326 passed.
+- Four-way parallel stress (four jobs x ten runs, repeated twice): 80/80 runs passed 326/326.
+- Before the fix the same harness failed three of ten runs on its first attempt.
+
+## Evidence
+
+- `docs/evidence/m3/sqlite-pool-race-before.log` - failing run excerpt.
+- `docs/evidence/m3/sqlite-pool-race-after.log` - post-fix stress summary.
+- Archived original report: `docs/OLD_LOG22.md`.

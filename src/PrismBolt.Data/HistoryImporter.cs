@@ -57,7 +57,7 @@ public static class HistoryImporter
                 }
             }
 
-            SqliteConnection.ClearAllPools();
+            SqlitePools.ClearAll();
             var imported = entries.Count == 0
                 ? 0
                 : await history.RecordVisitsAsync(entries, cancellationToken).ConfigureAwait(false);
@@ -68,7 +68,7 @@ public static class HistoryImporter
         {
             try
             {
-                SqliteConnection.ClearAllPools();
+                SqlitePools.ClearAll();
                 Directory.Delete(workspace, recursive: true);
             }
             catch (IOException)

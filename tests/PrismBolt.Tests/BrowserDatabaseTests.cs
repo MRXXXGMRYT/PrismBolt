@@ -6,12 +6,12 @@ namespace PrismBolt.Tests;
 public sealed class BrowserDatabaseTests
 {
     [Fact]
-    public void Constructor_CreatesFileAndSchemaVersionTwo()
+    public void Constructor_CreatesFileAndLatestSchemaVersion()
     {
         using var db = new TestDatabase();
 
         Assert.True(File.Exists(db.DatabasePath));
-        Assert.Equal(2, db.Database.GetSchemaVersion());
+        Assert.Equal(3, db.Database.GetSchemaVersion());
     }
 
     [Fact]
@@ -54,11 +54,11 @@ public sealed class BrowserDatabaseTests
 
         var reopened = db.Reopen();
 
-        Assert.Equal(2, reopened.GetSchemaVersion());
+        Assert.Equal(3, reopened.GetSchemaVersion());
     }
 
     [Fact]
-    public void Migrate_FromVersionOne_AddsM2TablesAndPreservesData()
+    public void Migrate_FromVersionOne_AddsLaterTablesAndPreservesData()
     {
         BrowserDatabase.EnsureProvider();
         var directory = Path.Combine(Path.GetTempPath(), "PrismBoltTests", Guid.NewGuid().ToString("N"));
@@ -107,7 +107,7 @@ public sealed class BrowserDatabaseTests
 
             var database = new BrowserDatabase(path);
 
-            Assert.Equal(2, database.GetSchemaVersion());
+            Assert.Equal(3, database.GetSchemaVersion());
             var tables = ListTables(database);
             Assert.Contains("spaces", tables);
             Assert.Contains("bookmarks", tables);
@@ -116,10 +116,17 @@ public sealed class BrowserDatabaseTests
             using var count = check.CreateCommand();
             count.CommandText = "SELECT COUNT(*) FROM history WHERE url = 'https://kept.test/';";
             Assert.Equal(1L, Convert.ToInt64(count.ExecuteScalar()));
+
+            using var adBlock = check.CreateCommand();
+            adBlock.CommandText = "SELECT ad_block_enabled FROM site_settings WHERE origin = 'https://none.test';";
+            adBlock.ExecuteScalar();
+            using var pragma = check.CreateCommand();
+            pragma.CommandText = "SELECT COUNT(*) FROM pragma_table_info('site_settings') WHERE name = 'ad_block_enabled';";
+            Assert.Equal(1L, Convert.ToInt64(pragma.ExecuteScalar()));
         }
         finally
         {
-            SqliteConnection.ClearAllPools();
+            SqlitePools.ClearAll();
             try
             {
                 Directory.Delete(directory, recursive: true);

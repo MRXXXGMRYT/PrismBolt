@@ -730,7 +730,7 @@
                                          VerticalAlignment="Center"
                                          VerticalContentAlignment="Center"
                                          SpellCheck.IsEnabled="False"
-                                         KeyDown="OnAddressKeyDown"
+                                         PreviewKeyDown="OnAddressKeyDown"
                                          GotKeyboardFocus="OnAddressGotKeyboardFocus"
                                          LostKeyboardFocus="OnAddressLostKeyboardFocus" />
                             </Grid>
@@ -777,6 +777,34 @@
                                     IsEnabled="{Binding IsActiveTabOnHome, Converter={StaticResource InverseBoolConverter}}"
                                     ToolTip="Find on page (Ctrl+F)">
                                 <TextBlock Style="{StaticResource IconTextStyle}" FontSize="15" Text="{x:Static icons:LucideIcons.Search}" />
+                            </Button>
+                            <Button x:Name="ShieldButton"
+                                    Style="{StaticResource ToolbarButtonStyle}"
+                                    AutomationProperties.Name="Ad blocking for this site"
+                                    Command="{Binding ToggleSiteAdBlockCommand}"
+                                    IsEnabled="{Binding CanUsePageTools}"
+                                    ToolTip="{Binding AdBlockToolTip}">
+                                <Grid>
+                                    <TextBlock Style="{StaticResource IconTextStyle}"
+                                               FontSize="15"
+                                               Text="{x:Static icons:LucideIcons.Shield}" />
+                                    <Border HorizontalAlignment="Right"
+                                            VerticalAlignment="Top"
+                                            MinWidth="14"
+                                            Height="14"
+                                            Margin="0,-4,-6,0"
+                                            Padding="3,0"
+                                            CornerRadius="7"
+                                            Background="{DynamicResource AccentBrush}"
+                                            Visibility="{Binding HasBlockedRequests, Converter={StaticResource BoolToVisibilityConverter}}">
+                                        <TextBlock Text="{Binding BlockedCountLabel}"
+                                                   FontSize="8.5"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource AccentForegroundBrush}"
+                                                   HorizontalAlignment="Center"
+                                                   VerticalAlignment="Center" />
+                                    </Border>
+                                </Grid>
                             </Button>
                             <Button x:Name="PanelsButton"
                                     Style="{StaticResource ToolbarToggleButtonStyle}"
@@ -952,5 +980,123 @@
                 <views:SidePanelView />
             </Border>
         </Grid>
+
+        <!-- Address suggestions. A Popup is required so suggestions render above WebView2. -->
+        <Popup x:Name="AddressSuggestionsPopup"
+               PlacementTarget="{Binding ElementName=AddressShell}"
+               Placement="Bottom"
+               VerticalOffset="6"
+               AllowsTransparency="True"
+               PopupAnimation="Fade"
+               StaysOpen="False"
+               IsOpen="{Binding IsAddressSuggestionsOpen, Mode=TwoWay}"
+               Opened="OnAddressSuggestionsPopupOpened">
+            <Border Background="{DynamicResource ElevatedBrush}"
+                    BorderBrush="{DynamicResource BorderStrongBrush}"
+                    BorderThickness="1"
+                    CornerRadius="12"
+                    Padding="6"
+                    Margin="0,0,0,8">
+                <Border.Effect>
+                    <DropShadowEffect BlurRadius="18" ShadowDepth="3" Opacity="0.42" Color="#000000" />
+                </Border.Effect>
+                <ListBox x:Name="AddressSuggestionList"
+                         ItemsSource="{Binding AddressSuggestions}"
+                         SelectedIndex="{Binding SelectedAddressSuggestionIndex, Mode=OneWay}"
+                         Background="Transparent"
+                         BorderThickness="0"
+                         Focusable="False"
+                         MaxHeight="360"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                         PreviewMouseLeftButtonUp="OnAddressSuggestionClick">
+                    <ListBox.ItemContainerStyle>
+                        <Style TargetType="{x:Type ListBoxItem}">
+                            <Setter Property="Focusable" Value="False" />
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                            <Setter Property="Template">
+                                <Setter.Value>
+                                    <ControlTemplate TargetType="{x:Type ListBoxItem}">
+                                        <Border x:Name="Row"
+                                                Background="Transparent"
+                                                CornerRadius="7"
+                                                Padding="10,7">
+                                            <ContentPresenter />
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="Row" Property="Background" Value="{DynamicResource HoverBrush}" />
+                                            </Trigger>
+                                            <Trigger Property="IsSelected" Value="True">
+                                                <Setter TargetName="Row" Property="Background" Value="{DynamicResource SelectedBrush}" />
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Setter.Value>
+                            </Setter>
+                        </Style>
+                    </ListBox.ItemContainerStyle>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="26" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0"
+                                           Style="{StaticResource IconTextStyle}"
+                                           FontSize="14"
+                                           Foreground="{DynamicResource TextSecondaryBrush}"
+                                           Text="{Binding Icon}"
+                                           VerticalAlignment="Center" />
+                                <StackPanel Grid.Column="1">
+                                    <TextBlock Text="{Binding Title}"
+                                               FontSize="12.5"
+                                               TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding Subtitle}"
+                                               Style="{StaticResource SettingsHintStyle}"
+                                               TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Border>
+        </Popup>
+
+        <!-- Status toast. Top-level Popup so it is not hidden behind WebView2. -->
+        <Popup x:Name="StatusPopup"
+               PlacementTarget="{Binding ElementName=RootGrid}"
+               Placement="Bottom"
+               AllowsTransparency="True"
+               PopupAnimation="Fade"
+               StaysOpen="True"
+               IsHitTestVisible="False"
+               IsOpen="{Binding IsStatusVisible, Mode=TwoWay}"
+               Opened="OnStatusPopupOpened">
+            <Border Background="{DynamicResource ElevatedBrush}"
+                    BorderBrush="{DynamicResource BorderStrongBrush}"
+                    BorderThickness="1"
+                    CornerRadius="12"
+                    Padding="14,10"
+                    MaxWidth="560"
+                    Margin="0,0,0,8">
+                <Border.Effect>
+                    <DropShadowEffect BlurRadius="20" ShadowDepth="4" Opacity="0.45" Color="#000000" />
+                </Border.Effect>
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Style="{StaticResource IconTextStyle}"
+                               FontSize="15"
+                               Foreground="{DynamicResource AccentBorderBrush}"
+                               Text="{Binding StatusIcon}"
+                               Margin="0,0,10,0"
+                               VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding StatusMessage}"
+                               FontSize="12.5"
+                               TextWrapping="Wrap"
+                               MaxWidth="490"
+                               VerticalAlignment="Center" />
+                </StackPanel>
+            </Border>
+        </Popup>
     </Grid>
 </Window>

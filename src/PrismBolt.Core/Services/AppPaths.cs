@@ -32,6 +32,7 @@ public sealed class AppPaths
     public string ProfilesDirectory => Path.Combine(DataRoot, "profiles");
     public string WebViewRoot => Path.Combine(DataRoot, "webview2");
     public string FontsDirectory => Path.Combine(DataRoot, "fonts");
+    public string FontCacheDirectory => Path.Combine(DataRoot, "fontcache");
     public string FaviconsDirectory => Path.Combine(DataRoot, "favicons");
     public string LogsDirectory => Path.Combine(DataRoot, "logs");
 
@@ -51,6 +52,7 @@ public sealed class AppPaths
         Directory.CreateDirectory(ProfilesDirectory);
         Directory.CreateDirectory(WebViewRoot);
         Directory.CreateDirectory(FontsDirectory);
+        Directory.CreateDirectory(FontCacheDirectory);
         Directory.CreateDirectory(FaviconsDirectory);
         Directory.CreateDirectory(LogsDirectory);
     }

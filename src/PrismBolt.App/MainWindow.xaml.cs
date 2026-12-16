@@ -25,6 +25,11 @@ public partial class MainWindow : Window
     private readonly List<CompactWindow> _compactWindows = new();
 
     private SettingsWindow? _settingsWindow;
+    private SiteSettingsWindow? _siteSettingsWindow;
+    private ExtensionsWindow? _extensionsWindow;
+    private VaultWindow? _vaultWindow;
+    private SaveLoginWindow? _saveLoginWindow;
+    private PeekWindow? _peekWindow;
     private bool _sourceInitialized;
     private AppliedBackdrop _backdrop = AppliedBackdrop.None;
     private string _lastProfileId = string.Empty;
@@ -56,6 +61,11 @@ public partial class MainWindow : Window
         _vm.FindRequested += OnFindRequested;
         _vm.ProfileChanged += OnProfileChanged;
         _vm.CompactWindowRequested += OnCompactWindowRequested;
+        _vm.SiteSettingsRequested += OnSiteSettingsRequested;
+        _vm.ExtensionsRequested += OnExtensionsRequested;
+        _vm.VaultRequested += OnVaultRequested;
+        _vm.SaveLoginRequested += OnSaveLoginRequested;
+        _vm.PeekRequested += OnPeekRequested;
         _vm.PropertyChanged += OnViewModelPropertyChanged;
 
         _theme.ThemeChanged += OnThemeChanged;
@@ -260,15 +270,72 @@ public partial class MainWindow : Window
     {
         if (e.Key == Key.Enter)
         {
-            _vm.NavigateAddress();
+            if (_vm.IsAddressSuggestionsOpen && _vm.SelectedAddressSuggestionIndex >= 0)
+            {
+                _vm.AcceptSelectedAddressSuggestion();
+            }
+            else
+            {
+                _vm.NavigateAddress();
+            }
+
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Down && _vm.IsAddressSuggestionsOpen)
+        {
+            _vm.MoveAddressSuggestionSelection(1);
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Up && _vm.IsAddressSuggestionsOpen)
+        {
+            _vm.MoveAddressSuggestionSelection(-1);
             e.Handled = true;
         }
         else if (e.Key == Key.Escape)
         {
-            _vm.ResetAddressText();
-            AddressBox.SelectAll();
+            if (_vm.IsAddressSuggestionsOpen)
+            {
+                _vm.HideAddressSuggestions();
+                AddressBox.SelectAll();
+            }
+            else
+            {
+                _vm.ResetAddressText();
+                AddressBox.SelectAll();
+            }
+
             e.Handled = true;
         }
+    }
+
+    private void OnAddressSuggestionClick(object sender, MouseButtonEventArgs e)
+    {
+        if (FindAncestor<ListBoxItem>(e.OriginalSource as DependencyObject)?.DataContext is AddressSuggestion suggestion)
+        {
+            _vm.AcceptAddressSuggestion(suggestion);
+            e.Handled = true;
+        }
+    }
+
+    private void OnAddressSuggestionsPopupOpened(object? sender, EventArgs e)
+    {
+        if (AddressSuggestionsPopup.Child is FrameworkElement child)
+        {
+            child.Width = Math.Max(340, AddressShell.ActualWidth);
+        }
+    }
+
+    private void OnStatusPopupOpened(object? sender, EventArgs e)
+    {
+        if (StatusPopup.Child is not FrameworkElement child)
+        {
+            return;
+        }
+
+        child.Measure(new Size(560, double.PositiveInfinity));
+        var size = child.DesiredSize;
+        StatusPopup.HorizontalOffset = Math.Max(12, (RootGrid.ActualWidth - size.Width) / 2);
+        StatusPopup.VerticalOffset = -(size.Height + 24);
     }
 
     private void OnAddressGotKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
@@ -281,7 +348,18 @@ public partial class MainWindow : Window
 
     private void OnAddressLostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
     {
-        _vm.IsAddressBarFocused = false;
+        // Mouse clicks inside the suggestions Popup must not clear the list before the
+        // click is delivered. Re-check focus and hover after the current input event.
+        Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() =>
+        {
+            if (AddressSuggestionsPopup.IsOpen
+                && (AddressSuggestionsPopup.IsKeyboardFocusWithin || AddressSuggestionsPopup.IsMouseOver))
+            {
+                return;
+            }
+
+            _vm.IsAddressBarFocused = false;
+        }));
     }
 
     private void FocusAddressBar()
@@ -380,6 +458,219 @@ public partial class MainWindow : Window
         else
         {
             FocusAddressBar();
+        }
+    }
+
+    // ----- M3 page tools / vault / peeks -----
+
+    private void OnSiteSettingsRequested(object? sender, EventArgs e) =>
+        Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() => _ = ShowSiteSettingsAsync()));
+
+    private async Task ShowSiteSettingsAsync()
+    {
+        if (_siteSettingsWindow is { IsVisible: true })
+        {
+            _siteSettingsWindow.Activate();
+            return;
+        }
+
+        var tab = _vm.ActiveTab;
+        if (tab?.Session is null || !tab.CanUsePageTools)
+        {
+            _vm.ShowStatus("Site settings are available on a web page.", LucideIcons.SlidersHorizontal);
+            return;
+        }
+
+        try
+        {
+            var settings = await tab.Session.LoadSiteSettingsAsync().ConfigureAwait(true);
+            if (settings is null)
+            {
+                _vm.ShowStatus("Site settings aren't available on this page.", LucideIcons.SlidersHorizontal);
+                return;
+            }
+
+            var window = new SiteSettingsWindow(_vm, tab.Session, settings, _theme, _settings, _log)
+            {
+                Owner = this,
+            };
+            _siteSettingsWindow = window;
+            try
+            {
+                window.ShowDialog();
+            }
+            finally
+            {
+                _siteSettingsWindow = null;
+            }
+        }
+        catch (Exception ex)
+        {
+            _log.Exception("Opening site settings failed", ex);
+            _vm.ShowStatus("Site settings could not be opened.", LucideIcons.CircleAlert);
+        }
+    }
+
+    private void OnExtensionsRequested(object? sender, EventArgs e) =>
+        Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(ShowExtensionsWindow));
+
+    private void ShowExtensionsWindow()
+    {
+        if (_extensionsWindow is { IsVisible: true })
+        {
+            _extensionsWindow.Activate();
+            return;
+        }
+
+        try
+        {
+            var window = new ExtensionsWindow(
+                _vm,
+                _vm.ActiveTab?.Session,
+                _services.GetRequiredService<UserscriptService>(),
+                _theme,
+                _settings,
+                _log)
+            {
+                Owner = this,
+            };
+
+            _extensionsWindow = window;
+            window.Closed += (_, _) =>
+            {
+                if (ReferenceEquals(_extensionsWindow, window))
+                {
+                    _extensionsWindow = null;
+                }
+            };
+            window.ShowDialog();
+        }
+        catch (Exception ex)
+        {
+            _log.Exception("Opening extensions failed", ex);
+            _vm.ShowStatus("Extensions could not be opened.", LucideIcons.Layers);
+        }
+    }
+
+    private void OnVaultRequested(object? sender, EventArgs e) =>
+        Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(ShowVaultWindow));
+
+    private void ShowVaultWindow()
+    {
+        if (_vaultWindow is { IsVisible: true })
+        {
+            _vaultWindow.Activate();
+            return;
+        }
+
+        try
+        {
+            var window = new VaultWindow(
+                _vm,
+                _services.GetRequiredService<VaultService>(),
+                _theme,
+                _settings,
+                _log)
+            {
+                Owner = this,
+            };
+
+            _vaultWindow = window;
+            window.Closed += (_, _) =>
+            {
+                if (ReferenceEquals(_vaultWindow, window))
+                {
+                    _vaultWindow = null;
+                }
+            };
+            window.Show();
+        }
+        catch (Exception ex)
+        {
+            _log.Exception("Opening passwords failed", ex);
+            _vm.ShowStatus("Passwords could not be opened.", LucideIcons.Lock);
+        }
+    }
+
+    private void OnSaveLoginRequested(object? sender, LoginPromptRequest request) =>
+        Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() => _ = ShowSaveLoginAsync(request)));
+
+    private async Task ShowSaveLoginAsync(LoginPromptRequest request)
+    {
+        if (_saveLoginWindow is { IsVisible: true } || !_settings.Current.Vault.SaveLoginPrompts)
+        {
+            return;
+        }
+
+        try
+        {
+            var window = new SaveLoginWindow(request, _theme, _settings)
+            {
+                Owner = IsVisible ? this : null,
+            };
+
+            _saveLoginWindow = window;
+            var confirmed = false;
+            try
+            {
+                confirmed = window.ShowDialog() == true && window.Confirmed;
+            }
+            finally
+            {
+                _saveLoginWindow = null;
+            }
+
+            if (confirmed)
+            {
+                await _vm
+                    .SaveLoginAsync(new LoginPromptRequest(request.Origin, request.Url, window.Username, window.Password))
+                    .ConfigureAwait(true);
+            }
+        }
+        catch (Exception ex)
+        {
+            _log.Exception("Showing the save-password prompt failed", ex);
+        }
+    }
+
+    private void OnPeekRequested(object? sender, string url) =>
+        Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() => ShowPeekWindow(url)));
+
+    private void ShowPeekWindow(string url)
+    {
+        try
+        {
+            if (_peekWindow is { IsVisible: true })
+            {
+                _peekWindow.Close();
+            }
+
+            var window = new PeekWindow(
+                _vm,
+                url,
+                _services.GetRequiredService<WebViewEnvironmentService>(),
+                _services.GetRequiredService<ProfileService>(),
+                _theme,
+                _settings,
+                _log)
+            {
+                Owner = IsVisible ? this : null,
+            };
+
+            _peekWindow = window;
+            window.Closed += (_, _) =>
+            {
+                if (ReferenceEquals(_peekWindow, window))
+                {
+                    _peekWindow = null;
+                }
+            };
+            window.Show();
+        }
+        catch (Exception ex)
+        {
+            _log.Exception("Showing a link preview failed", ex);
+            _vm.ShowStatus("The link could not be previewed.", LucideIcons.Eye);
         }
     }
 
@@ -678,6 +969,49 @@ public partial class MainWindow : Window
             _vm.IsSidebarCollapsed ? LucideIcons.PanelLeftOpen : LucideIcons.PanelLeftClose,
             () => _vm.ToggleSidebarCommand.Execute(null),
             enabled: _vm.IsSidePlacement));
+        menu.Items.Add(UiMenu.Separator());
+        menu.Items.Add(UiMenu.Item(
+            _vm.IsReaderModeOn ? "Close reading mode" : "Reading mode",
+            LucideIcons.BookOpen,
+            () => _vm.ToggleReaderModeCommand.Execute(null),
+            isChecked: _vm.IsReaderModeOn,
+            enabled: _vm.CanUsePageTools));
+        menu.Items.Add(UiMenu.Submenu(
+            "Capture page",
+            LucideIcons.Image,
+            [
+                UiMenu.Item("Visible area", LucideIcons.Image, () => _vm.CaptureViewportCommand.Execute(null), enabled: _vm.CanUsePageTools),
+                UiMenu.Item("Full page", LucideIcons.Maximize, () => _vm.CaptureFullPageCommand.Execute(null), enabled: _vm.CanUsePageTools),
+            ]));
+        menu.Items.Add(UiMenu.Item(
+            _vm.IsPageTranslated ? "Show original" : "Translate with Google",
+            LucideIcons.Globe,
+            () =>
+            {
+                if (_vm.IsPageTranslated)
+                {
+                    _vm.ShowOriginalPageCommand.Execute(null);
+                }
+                else
+                {
+                    _vm.TranslatePageCommand.Execute(null);
+                }
+            },
+            isChecked: _vm.IsPageTranslated,
+            enabled: _vm.CanUsePageTools && (_vm.TranslateEnabled || _vm.IsPageTranslated)));
+        menu.Items.Add(UiMenu.Item(
+            "Hide anything",
+            LucideIcons.EyeOff,
+            () => _vm.HideAnythingCommand.Execute(null),
+            enabled: _vm.CanUsePageTools));
+        menu.Items.Add(UiMenu.Item(
+            "Site settings",
+            LucideIcons.SlidersHorizontal,
+            () => _vm.OpenSiteSettingsCommand.Execute(null),
+            enabled: _vm.CanUsePageTools));
+        menu.Items.Add(UiMenu.Separator());
+        menu.Items.Add(UiMenu.Item("Extensions", LucideIcons.Layers, () => _vm.OpenExtensionsCommand.Execute(null)));
+        menu.Items.Add(UiMenu.Item("Passwords", LucideIcons.Lock, () => _vm.OpenVaultCommand.Execute(null)));
         menu.Items.Add(UiMenu.Separator());
         menu.Items.Add(UiMenu.Item("Settings", LucideIcons.Settings, () => _vm.OpenSettingsCommand.Execute(null), gesture: "Ctrl+,"));
 
@@ -1284,6 +1618,11 @@ public partial class MainWindow : Window
         _vm.FindRequested -= OnFindRequested;
         _vm.ProfileChanged -= OnProfileChanged;
         _vm.CompactWindowRequested -= OnCompactWindowRequested;
+        _vm.SiteSettingsRequested -= OnSiteSettingsRequested;
+        _vm.ExtensionsRequested -= OnExtensionsRequested;
+        _vm.VaultRequested -= OnVaultRequested;
+        _vm.SaveLoginRequested -= OnSaveLoginRequested;
+        _vm.PeekRequested -= OnPeekRequested;
         _vm.PropertyChanged -= OnViewModelPropertyChanged;
         _theme.ThemeChanged -= OnThemeChanged;
 

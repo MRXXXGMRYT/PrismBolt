@@ -18,7 +18,7 @@ public sealed class HistoryImporterTests : IDisposable
 
     public void Dispose()
     {
-        SqliteConnection.ClearAllPools();
+        SqlitePools.ClearAll();
         try
         {
             Directory.Delete(_directory, recursive: true);

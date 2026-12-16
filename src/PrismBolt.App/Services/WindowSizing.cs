@@ -86,6 +86,29 @@ internal static class WindowSizing
         window.Top = Math.Clamp(top, workTop, maxTop);
     }
 
+    /// <summary>
+    /// Centers an already measured window over its owner without resizing it. Used by
+    /// SizeToContent dialogs where ClampToWorkArea's height fitting would collapse them.
+    /// </summary>
+    public static void CenterOverOwner(Window window, Window? owner)
+    {
+        ArgumentNullException.ThrowIfNull(window);
+        if (owner is not { IsVisible: true })
+        {
+            return;
+        }
+
+        var width = window.ActualWidth > 0 ? window.ActualWidth : window.Width;
+        var height = window.ActualHeight > 0 ? window.ActualHeight : window.Height;
+        if (double.IsNaN(width) || double.IsNaN(height))
+        {
+            return;
+        }
+
+        window.Left = owner.Left + ((owner.ActualWidth - width) / 2);
+        window.Top = owner.Top + ((owner.ActualHeight - height) / 2);
+    }
+
     private static (double ScaleX, double ScaleY) GetScale(Window window, IntPtr handle)
     {
         var dpi = GetDpiForWindow(handle);
