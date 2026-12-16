@@ -1,6 +1,5 @@
 using System.Windows;
 using System.Windows.Input;
-using System.Windows.Media;
 using Microsoft.Web.WebView2.Core;
 using PrismBolt.App.Services;
 using PrismBolt.App.ViewModels;
@@ -17,14 +16,10 @@ public partial class PeekWindow : Window
     private readonly MainViewModel _main;
     private readonly WebViewEnvironmentService _environments;
     private readonly ProfileService _profiles;
-    private readonly ThemeService _theme;
-    private readonly SettingsService _settings;
     private readonly FileLogger _log;
     private readonly string _url;
     private readonly Uri? _uri;
 
-    private AppliedBackdrop _backdrop = AppliedBackdrop.None;
-    private bool _sourceInitialized;
     private bool _initialized;
     private bool _disposed;
 
@@ -33,8 +28,6 @@ public partial class PeekWindow : Window
         string url,
         WebViewEnvironmentService environments,
         ProfileService profiles,
-        ThemeService theme,
-        SettingsService settings,
         FileLogger log)
     {
         InitializeComponent();
@@ -42,8 +35,6 @@ public partial class PeekWindow : Window
         _main = main;
         _environments = environments;
         _profiles = profiles;
-        _theme = theme;
-        _settings = settings;
         _log = log;
         _url = url;
 
@@ -206,23 +197,7 @@ public partial class PeekWindow : Window
 
     private void OnSourceInitialized(object? sender, EventArgs e)
     {
-        _sourceInitialized = true;
         WindowSizing.ClampToWorkArea(this, margin: 24, owner: Owner);
-        ApplyBackdrop();
-    }
-
-    private void ApplyBackdrop()
-    {
-        if (!_sourceInitialized)
-        {
-            return;
-        }
-
-        _backdrop = WindowEffects.Apply(this, _settings.Current.Appearance.Backdrop, _theme.IsDark);
-        if (TryFindResource("WindowBackgroundBrush") is Brush solid)
-        {
-            Background = WindowEffects.WindowBackgroundFor(_backdrop, solid);
-        }
     }
 
     private void OnTitleBarMouseDown(object sender, MouseButtonEventArgs e)

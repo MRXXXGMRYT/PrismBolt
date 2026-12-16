@@ -105,7 +105,7 @@ public partial class App : Application
 
             Services = services.BuildServiceProvider();
             _log = Services.GetRequiredService<FileLogger>();
-            _log.Info($"PrismBolt starting (OS {Environment.OSVersion.VersionString}, build {WindowEffects.WindowsBuild})");
+            _log.Info($"PrismBolt starting (OS {Environment.OSVersion.VersionString}, build {Environment.OSVersion.Version.Build})");
 
             // Per-site ad-block overrides must be queryable synchronously from the first
             // request, so they are primed before any tab can navigate.
@@ -136,7 +136,6 @@ public partial class App : Application
             _main = window;
             MainWindow = window;
             window.Show();
-            theme.NotifyMainWindowReady();
             _mainReady = true;
 
             if (e.Args.Length > 0)

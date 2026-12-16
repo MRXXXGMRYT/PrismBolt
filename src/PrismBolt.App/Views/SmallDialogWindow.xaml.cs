@@ -2,7 +2,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
-using Microsoft.Extensions.DependencyInjection;
 using PrismBolt.App.Services;
 
 namespace PrismBolt.App.Views;
@@ -46,22 +45,16 @@ public partial class SmallDialogWindow : Window
     ];
 
     private readonly SmallDialogOptions _options;
-    private readonly ThemeService _theme;
-    private readonly SettingsService _settings;
     private readonly List<(string Hex, Button Button)> _swatches = new();
-    private AppliedBackdrop _backdrop = AppliedBackdrop.None;
-    private bool _sourceInitialized;
     private string _selectedColor;
 
     public SmallDialogResult Result { get; private set; } = new();
 
-    public SmallDialogWindow(SmallDialogOptions options, ThemeService theme, SettingsService settings)
+    public SmallDialogWindow(SmallDialogOptions options)
     {
         InitializeComponent();
 
         _options = options;
-        _theme = theme;
-        _settings = settings;
         _selectedColor = string.IsNullOrWhiteSpace(options.Color) ? "#FFFFFFFF" : options.Color;
 
         Title = options.Title;
@@ -138,9 +131,7 @@ public partial class SmallDialogWindow : Window
 
     public static SmallDialogResult Show(Window? owner, SmallDialogOptions options)
     {
-        var theme = App.Services.GetRequiredService<ThemeService>();
-        var settings = App.Services.GetRequiredService<SettingsService>();
-        var dialog = new SmallDialogWindow(options, theme, settings)
+        var dialog = new SmallDialogWindow(options)
         {
             Owner = owner is { IsVisible: true } ? owner : null,
         };
@@ -264,23 +255,7 @@ public partial class SmallDialogWindow : Window
 
     private void OnSourceInitialized(object? sender, EventArgs e)
     {
-        _sourceInitialized = true;
         WindowSizing.ClampToWorkArea(this, margin: 24, owner: Owner);
-        ApplyBackdrop();
-    }
-
-    private void ApplyBackdrop()
-    {
-        if (!_sourceInitialized)
-        {
-            return;
-        }
-
-        _backdrop = WindowEffects.Apply(this, _settings.Current.Appearance.Backdrop, _theme.IsDark);
-        if (TryFindResource("WindowBackgroundBrush") is Brush solid)
-        {
-            Background = WindowEffects.WindowBackgroundFor(_backdrop, solid);
-        }
     }
 
     private void OnTitleBarMouseDown(object sender, MouseButtonEventArgs e)

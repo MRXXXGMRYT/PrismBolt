@@ -1,6 +1,5 @@
 using System.Windows;
 using System.Windows.Input;
-using System.Windows.Media;
 using PrismBolt.App.Services;
 using PrismBolt.App.ViewModels;
 
@@ -8,27 +7,14 @@ namespace PrismBolt.App.Views;
 
 public partial class SaveLoginWindow : Window
 {
-    private readonly SettingsService _settings;
-    private readonly ThemeService _theme;
-
-    private AppliedBackdrop _backdrop = AppliedBackdrop.None;
-    private bool _sourceInitialized;
-
-    public SaveLoginWindow(
-        LoginPromptRequest request,
-        ThemeService theme,
-        SettingsService settings)
+    public SaveLoginWindow(LoginPromptRequest request)
     {
         InitializeComponent();
-
-        _theme = theme;
-        _settings = settings;
 
         SiteLabelText.Text = request.SiteLabel;
         UsernameBox.Text = request.Username;
         PasswordInput.Password = request.Password;
 
-        SourceInitialized += OnSourceInitialized;
         Loaded += OnLoaded;
     }
 
@@ -75,26 +61,6 @@ public partial class SaveLoginWindow : Window
         {
             e.Handled = true;
             Close();
-        }
-    }
-
-    private void OnSourceInitialized(object? sender, EventArgs e)
-    {
-        _sourceInitialized = true;
-        ApplyBackdrop();
-    }
-
-    private void ApplyBackdrop()
-    {
-        if (!_sourceInitialized)
-        {
-            return;
-        }
-
-        _backdrop = WindowEffects.Apply(this, _settings.Current.Appearance.Backdrop, _theme.IsDark);
-        if (TryFindResource("WindowBackgroundBrush") is Brush solid)
-        {
-            Background = WindowEffects.WindowBackgroundFor(_backdrop, solid);
         }
     }
 

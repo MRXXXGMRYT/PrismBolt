@@ -2,7 +2,7 @@
 
 Status: **In progress - Milestone 3 complete, Milestone 4 current**
 Repository: `https://github.com/MRXXXGMRYT/PrismBolt` (private)
-Target: Windows 10 22H2+ / Windows 11, `net10.0-windows`, WPF, WebView2
+Target: Windows 11, `net10.0-windows`, WPF, WebView2
 
 ## 1. Confirmed product decisions
 
@@ -25,7 +25,7 @@ Target: Windows 10 22H2+ / Windows 11, `net10.0-windows`, WPF, WebView2
 | Import | Standard browser data only (Chrome, Edge, Brave, Firefox, Zen, and Chromium-standard data where accessible): bookmarks, history, passwords. No Arc spaces/pins recreation. |
 | Translation | Google Translate via opt-in URL rewrite (`translate.goog`); per-site rules; off by default. |
 | Testing | xUnit unit/integration tests + scripted WebView2/CDP smoke tests + manual UI checklist for visuals and Windows Hello prompts. |
-| Window effects | Windows 11 Mica/Acrylic + rounded corners where available; Windows 10 uses solid theme surfaces (legacy Acrylic disabled — see `OLD_LOG3.md`). User verifies Mica on a Windows 11 machine. |
+| Window effects | None — all windows use lightweight solid theme surfaces; Windows 11 Mica/Acrylic and legacy acrylic backdrop effects are removed to keep the app light and low-memory. |
 | Visual direction | Arc-inspired, rich dark black with accented white; light and system-following themes; no onboarding tours or tutorial copy. |
 | Icons | Lucide only for all UI/action/navigation icons (bundled `lucide.ttf`). Exceptions: site favicons and any future real brand logos. |
 
@@ -79,7 +79,7 @@ logs/                              Local diagnostics only; no telemetry
 
 ### M1 — Foundation & Core Shell (complete)
 - Repository, solution, CI, docs, license/third-party notices.
-- WPF shell with custom chrome, Windows 11 Mica/Acrylic with solid-surface fallback on Windows 10, dark/light/system themes, accent color, Lucide icon font, bundled default fonts.
+- WPF shell with custom chrome, lightweight solid theme surfaces, dark/light/system themes, accent color, Lucide icon font, bundled default fonts.
 - Start with **no tabs**; closing all tabs keeps the window open and shows the home surface.
 - Home surface: solid/image wallpaper, search bar, clock, recently visited, frequently visited — each toggleable.
 - Collapsible sidebar; tabs on side or top (`Ctrl+Alt+S`).
@@ -120,7 +120,7 @@ logs/                              Local diagnostics only; no telemetry
 - Release build script, payload manifest with SHA-256, CI artifacts.
 
 ### M5 — Full Test Pass, Bug Logs & RC
-- Run complete automated suite, WebView2 smoke tests, and manual checklist (user performs Windows Hello and Windows 11 Mica checks).
+- Run complete automated suite, WebView2 smoke tests, and manual checklist (user performs Windows Hello checks).
 - Write `docs/TESTREPORT.md` and one `LOG<num>.md` per issue with reproduction, expected vs actual, and context.
 - **Stop and ask permission before fixing any reported issue.** Fix only approved issues, then retest.
 
@@ -178,11 +178,11 @@ logs/                              Local diagnostics only; no telemetry
 
 ## 5. Known constraints and external dependencies
 
-- **Windows 11 Mica cannot be visually verified in this environment** (Windows 10 22H2, build 19045). Mica code path will be written against the Win11 DWM APIs; user verification on Windows 11 is required.
+- **Solid surfaces only (Windows 11 target).** Window backdrop/glass effects (Windows 11 Mica/Acrylic and legacy acrylic) were removed to keep PrismBolt lightweight and low-memory; every window uses the active theme's solid surface. Windows 10 is no longer supported. Do not reintroduce backdrop effects (legacy acrylic also washed out content and destroyed light-theme contrast — see `OLD_LOG3.md`).
 - **Windows Hello prompts require human interaction** and must be tested manually by the user.
 - **WebView2 passkeys are not implemented** and omitted from the UI by decision.
 - **Google Drive API OAuth** is deferred; folder sync is the working v1.0.0 sync path.
 - **Machine resources:** 4 GB RAM, 2 cores, ~10 GB free on C:. Builds use single-node MSBuild (`-m:1`) where needed; avoid running browser instances in parallel during tests.
 - **Signing:** builds are unsigned unless the user supplies a code-signing certificate. SmartScreen warnings are expected for downloaded installers/updaters.
 - **Minecraft font:** `Minecraft.ttf` is user-supplied; licensing for public redistribution must be confirmed by the user before a public release.
-- **External input needed at packaging:** a release signing decision, any Google OAuth credentials (post-v1.0.0), and Windows 11/Hello test results.
+- **External input needed at packaging:** a release signing decision, any Google OAuth credentials (post-v1.0.0), and Windows Hello test results.

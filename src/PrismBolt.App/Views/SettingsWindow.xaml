@@ -85,7 +85,7 @@
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel Margin="0,0,16,24">
                         <TextBlock Text="Appearance" Style="{StaticResource HeadingTextStyle}" FontSize="24" />
-                        <TextBlock Text="Theme, window material, and type."
+                        <TextBlock Text="Theme, accent color, and type."
                                    Style="{StaticResource CaptionTextStyle}"
                                    Margin="0,4,0,20" />
 
@@ -108,27 +108,6 @@
                                               DisplayMemberPath="Label"
                                               SelectedValuePath="Value"
                                               SelectedValue="{Binding Theme, Mode=TwoWay}" />
-                                </Grid>
-
-                                <Border Style="{StaticResource DividerStyle}" />
-
-                                <TextBlock Text="Window material" Style="{StaticResource SettingsLabelStyle}" />
-                                <TextBlock Text="Mica and Acrylic require Windows 11. Windows 10 uses a solid surface."
-                                           Style="{StaticResource SettingsHintStyle}" />
-                                <Grid Margin="0,8,0,0">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Text="Backdrop" Style="{StaticResource SettingsLabelStyle}" />
-                                    <ComboBox Grid.Column="1"
-                                              Width="210"
-                                              AutomationProperties.Name="Backdrop"
-                                              Style="{StaticResource SettingsComboBoxStyle}"
-                                              ItemsSource="{Binding BackdropOptions}"
-                                              DisplayMemberPath="Label"
-                                              SelectedValuePath="Value"
-                                              SelectedValue="{Binding Backdrop, Mode=TwoWay}" />
                                 </Grid>
 
                                 <Border Style="{StaticResource DividerStyle}" />

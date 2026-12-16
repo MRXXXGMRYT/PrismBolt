@@ -33,12 +33,6 @@ public sealed class ThemeService : IDisposable
     private AppSettings? _lastSettings;
     private bool _disposed;
 
-    public ThemeMode EffectiveTheme { get; private set; } = ThemeMode.Dark;
-
-    public bool IsDark => EffectiveTheme == ThemeMode.Dark;
-
-    public event EventHandler? ThemeChanged;
-
     public event EventHandler? FontsChanged;
 
     public IReadOnlyList<string> AvailableFonts =>
@@ -192,7 +186,6 @@ public sealed class ThemeService : IDisposable
         _lastSettings = settings;
 
         var effective = ResolveTheme(settings.Appearance.Theme);
-        EffectiveTheme = effective;
 
         var paletteUri = new Uri(
             $"pack://application:,,,/PrismBolt;component/Themes/{(effective == ThemeMode.Dark ? "Dark" : "Light")}.xaml",
@@ -220,14 +213,7 @@ public sealed class ThemeService : IDisposable
 
         ApplyAccent(settings.Appearance.AccentColor);
         ApplyFont(settings.Fonts.UiFont);
-
-        if (_application.MainWindow is not null)
-        {
-            ThemeChanged?.Invoke(this, EventArgs.Empty);
-        }
     }
-
-    public void NotifyMainWindowReady() => ThemeChanged?.Invoke(this, EventArgs.Empty);
 
     public ThemeMode ResolveTheme(ThemeMode mode) => mode switch
     {

@@ -52,7 +52,6 @@ LOG22 is a concurrency fix rather than a user-facing runtime surface change: poo
 
 - **Windows Hello prompts** - the host reports Hello unavailable, so `RequireHelloOnUnlock`/`RequireHelloBeforeFill` fall back to DPAPI. The prompt flow itself needs a Windows Hello-capable machine.
 - **OS file pickers** - Google CSV import, installing a font, choosing an extension folder, and importing a userscript use native dialogs that the UIA harness cannot drive reliably; their pipelines are covered by the runtime UI and tests, but the picker interaction remains manual.
-- **Windows 11 Mica/Acrylic appearance** - the verification host is Windows 10 22H2, where the backdrop falls back to a solid surface by design; Windows 11 visual confirmation remains manual.
 - **Auto-lock idle wait** - explicit Lock was verified; the 15-minute auto-lock timer was not waited through end-to-end (the timer and lock path are covered by unit tests).
 - **Google Drive API OAuth** - deferred by spec; folder sync remains the working v1.0.0 sync path.
 

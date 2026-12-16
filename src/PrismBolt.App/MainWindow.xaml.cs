@@ -18,7 +18,6 @@ namespace PrismBolt.App;
 public partial class MainWindow : Window
 {
     private readonly MainViewModel _vm;
-    private readonly ThemeService _theme;
     private readonly SettingsService _settings;
     private readonly IServiceProvider _services;
     private readonly FileLogger _log;
@@ -30,13 +29,10 @@ public partial class MainWindow : Window
     private VaultWindow? _vaultWindow;
     private SaveLoginWindow? _saveLoginWindow;
     private PeekWindow? _peekWindow;
-    private bool _sourceInitialized;
-    private AppliedBackdrop _backdrop = AppliedBackdrop.None;
     private string _lastProfileId = string.Empty;
 
     public MainWindow(
         MainViewModel vm,
-        ThemeService theme,
         SettingsService settings,
         IServiceProvider services,
         FileLogger log)
@@ -44,7 +40,6 @@ public partial class MainWindow : Window
         InitializeComponent();
 
         _vm = vm;
-        _theme = theme;
         _settings = settings;
         _services = services;
         _log = log;
@@ -68,8 +63,6 @@ public partial class MainWindow : Window
         _vm.PeekRequested += OnPeekRequested;
         _vm.PropertyChanged += OnViewModelPropertyChanged;
 
-        _theme.ThemeChanged += OnThemeChanged;
-
         SourceInitialized += OnSourceInitialized;
         Loaded += OnLoaded;
         StateChanged += OnStateChanged;
@@ -81,9 +74,7 @@ public partial class MainWindow : Window
 
     private void OnSourceInitialized(object? sender, EventArgs e)
     {
-        _sourceInitialized = true;
         WindowSizing.ClampToWorkArea(this);
-        ApplyBackdrop();
     }
 
     private void OnLoaded(object sender, RoutedEventArgs e)
@@ -138,24 +129,6 @@ public partial class MainWindow : Window
 
     private void OnStateChanged(object? sender, EventArgs e) =>
         WindowControls.SetMaximized(WindowState == WindowState.Maximized);
-
-    private void ApplyBackdrop()
-    {
-        if (!_sourceInitialized)
-        {
-            return;
-        }
-
-        _backdrop = WindowEffects.Apply(this, _settings.Current.Appearance.Backdrop, _theme.IsDark);
-        if (TryFindResource("WindowBackgroundBrush") is Brush solid)
-        {
-            Background = WindowEffects.WindowBackgroundFor(_backdrop, solid);
-        }
-
-        _log.Info($"Window backdrop applied: {_backdrop}");
-    }
-
-    private void OnThemeChanged(object? sender, EventArgs e) => ApplyBackdrop();
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -490,7 +463,7 @@ public partial class MainWindow : Window
                 return;
             }
 
-            var window = new SiteSettingsWindow(_vm, tab.Session, settings, _theme, _settings, _log)
+            var window = new SiteSettingsWindow(_vm, tab.Session, settings, _settings, _log)
             {
                 Owner = this,
             };
@@ -528,8 +501,6 @@ public partial class MainWindow : Window
                 _vm,
                 _vm.ActiveTab?.Session,
                 _services.GetRequiredService<UserscriptService>(),
-                _theme,
-                _settings,
                 _log)
             {
                 Owner = this,
@@ -568,7 +539,6 @@ public partial class MainWindow : Window
             var window = new VaultWindow(
                 _vm,
                 _services.GetRequiredService<VaultService>(),
-                _theme,
                 _settings,
                 _log)
             {
@@ -604,7 +574,7 @@ public partial class MainWindow : Window
 
         try
         {
-            var window = new SaveLoginWindow(request, _theme, _settings)
+            var window = new SaveLoginWindow(request)
             {
                 Owner = IsVisible ? this : null,
             };
@@ -650,8 +620,6 @@ public partial class MainWindow : Window
                 url,
                 _services.GetRequiredService<WebViewEnvironmentService>(),
                 _services.GetRequiredService<ProfileService>(),
-                _theme,
-                _settings,
                 _log)
             {
                 Owner = IsVisible ? this : null,
@@ -1624,7 +1592,6 @@ public partial class MainWindow : Window
         _vm.SaveLoginRequested -= OnSaveLoginRequested;
         _vm.PeekRequested -= OnPeekRequested;
         _vm.PropertyChanged -= OnViewModelPropertyChanged;
-        _theme.ThemeChanged -= OnThemeChanged;
 
         CloseCompactWindows();
         _vm.Dispose();

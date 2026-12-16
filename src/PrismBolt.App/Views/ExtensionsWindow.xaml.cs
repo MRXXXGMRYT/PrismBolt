@@ -5,7 +5,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
-using System.Windows.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.Web.WebView2.Core;
 using PrismBolt.App.Services;
@@ -37,29 +36,21 @@ public partial class ExtensionsWindow : Window
 {
     private readonly TabSession? _session;
     private readonly UserscriptService _userscripts;
-    private readonly ThemeService _theme;
-    private readonly SettingsService _settings;
     private readonly FileLogger _log;
     private readonly ObservableCollection<ChromeExtensionRow> _extensions = new();
 
-    private AppliedBackdrop _backdrop = AppliedBackdrop.None;
-    private bool _sourceInitialized;
     private bool _busy;
 
     public ExtensionsWindow(
         MainViewModel main,
         TabSession? session,
         UserscriptService userscripts,
-        ThemeService theme,
-        SettingsService settings,
         FileLogger log)
     {
         InitializeComponent();
 
         _session = session;
         _userscripts = userscripts;
-        _theme = theme;
-        _settings = settings;
         _log = log;
 
         ExtensionsList.ItemsSource = _extensions;
@@ -308,23 +299,7 @@ public partial class ExtensionsWindow : Window
 
     private void OnSourceInitialized(object? sender, EventArgs e)
     {
-        _sourceInitialized = true;
         WindowSizing.ClampToWorkArea(this, margin: 24, owner: Owner);
-        ApplyBackdrop();
-    }
-
-    private void ApplyBackdrop()
-    {
-        if (!_sourceInitialized)
-        {
-            return;
-        }
-
-        _backdrop = WindowEffects.Apply(this, _settings.Current.Appearance.Backdrop, _theme.IsDark);
-        if (TryFindResource("WindowBackgroundBrush") is Brush solid)
-        {
-            Background = WindowEffects.WindowBackgroundFor(_backdrop, solid);
-        }
     }
 
     private void OnTitleBarMouseDown(object sender, MouseButtonEventArgs e)

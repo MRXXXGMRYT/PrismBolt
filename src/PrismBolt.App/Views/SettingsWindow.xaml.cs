@@ -1,6 +1,5 @@
 using System.Windows;
 using System.Windows.Input;
-using System.Windows.Media;
 using PrismBolt.App.Services;
 using PrismBolt.App.ViewModels;
 
@@ -9,25 +8,17 @@ namespace PrismBolt.App.Views;
 public partial class SettingsWindow : Window
 {
     private readonly SettingsViewModel _vm;
-    private readonly ThemeService _theme;
-    private readonly SettingsService _settings;
     private readonly MainViewModel _main;
 
-    private AppliedBackdrop _backdrop = AppliedBackdrop.None;
-    private bool _sourceInitialized;
     private bool _closing;
 
     public SettingsWindow(
         SettingsViewModel vm,
-        ThemeService theme,
-        SettingsService settings,
         MainViewModel main)
     {
         InitializeComponent();
 
         _vm = vm;
-        _theme = theme;
-        _settings = settings;
         _main = main;
 
         DataContext = _vm;
@@ -41,23 +32,7 @@ public partial class SettingsWindow : Window
 
     private void OnSourceInitialized(object? sender, EventArgs e)
     {
-        _sourceInitialized = true;
         WindowSizing.ClampToWorkArea(this, margin: 24, owner: Owner);
-        ApplyBackdrop();
-    }
-
-    private void ApplyBackdrop()
-    {
-        if (!_sourceInitialized)
-        {
-            return;
-        }
-
-        _backdrop = WindowEffects.Apply(this, _settings.Current.Appearance.Backdrop, _theme.IsDark);
-        if (TryFindResource("WindowBackgroundBrush") is Brush solid)
-        {
-            Background = WindowEffects.WindowBackgroundFor(_backdrop, solid);
-        }
     }
 
     private void OnSaved(object? sender, EventArgs e) => CloseWith(true);
@@ -115,7 +90,7 @@ public partial class SettingsWindow : Window
 
     private void OnImportClick(object sender, RoutedEventArgs e)
     {
-        var window = new ImportWindow(_main, _theme, _settings)
+        var window = new ImportWindow(_main)
         {
             Owner = IsVisible ? this : null,
         };

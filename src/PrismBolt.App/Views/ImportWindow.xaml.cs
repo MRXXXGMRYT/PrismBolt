@@ -1,7 +1,6 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Input;
-using System.Windows.Media;
 using Microsoft.Win32;
 using PrismBolt.App.Services;
 using PrismBolt.App.ViewModels;
@@ -11,19 +10,13 @@ namespace PrismBolt.App.Views;
 public partial class ImportWindow : Window
 {
     private readonly MainViewModel _main;
-    private readonly ThemeService _theme;
-    private readonly SettingsService _settings;
-    private AppliedBackdrop _backdrop = AppliedBackdrop.None;
-    private bool _sourceInitialized;
     private bool _busy;
 
-    public ImportWindow(MainViewModel main, ThemeService theme, SettingsService settings)
+    public ImportWindow(MainViewModel main)
     {
         InitializeComponent();
 
         _main = main;
-        _theme = theme;
-        _settings = settings;
 
         SourceInitialized += OnSourceInitialized;
         Closed += OnClosed;
@@ -130,23 +123,7 @@ public partial class ImportWindow : Window
 
     private void OnSourceInitialized(object? sender, EventArgs e)
     {
-        _sourceInitialized = true;
         WindowSizing.ClampToWorkArea(this, margin: 24, owner: Owner);
-        ApplyBackdrop();
-    }
-
-    private void ApplyBackdrop()
-    {
-        if (!_sourceInitialized)
-        {
-            return;
-        }
-
-        _backdrop = WindowEffects.Apply(this, _settings.Current.Appearance.Backdrop, _theme.IsDark);
-        if (TryFindResource("WindowBackgroundBrush") is Brush solid)
-        {
-            Background = WindowEffects.WindowBackgroundFor(_backdrop, solid);
-        }
     }
 
     private void OnTitleBarMouseDown(object sender, MouseButtonEventArgs e)

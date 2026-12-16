@@ -51,7 +51,6 @@ public sealed class SettingsStoreTests : IDisposable
         var settings = new AppSettings();
         settings.Appearance.Theme = ThemeMode.Light;
         settings.Appearance.AccentColor = "#FF3366FF";
-        settings.Appearance.Backdrop = WindowBackdropMode.Solid;
         settings.Layout.TabPlacement = TabPlacement.Top;
         settings.Layout.SidebarCollapsed = true;
         settings.Layout.SidebarWidth = 320;
@@ -91,7 +90,6 @@ public sealed class SettingsStoreTests : IDisposable
 
         Assert.Equal(ThemeMode.Light, loaded.Appearance.Theme);
         Assert.Equal("#FF3366FF", loaded.Appearance.AccentColor);
-        Assert.Equal(WindowBackdropMode.Solid, loaded.Appearance.Backdrop);
         Assert.Equal(TabPlacement.Top, loaded.Layout.TabPlacement);
         Assert.True(loaded.Layout.SidebarCollapsed);
         Assert.Equal(320d, loaded.Layout.SidebarWidth);

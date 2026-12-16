@@ -21,7 +21,6 @@ namespace PrismBolt.App.Views;
 public partial class CompactWindow : Window
 {
     private readonly MainViewModel _main;
-    private readonly ThemeService _theme;
     private readonly SettingsService _settings;
     private readonly ProfileDataService _data;
     private readonly WebViewEnvironmentService _environments;
@@ -31,12 +30,10 @@ public partial class CompactWindow : Window
     private CoreWebView2? _core;
     private Task? _initTask;
     private bool _initFailed;
-    private bool _sourceInitialized;
     private bool _closed;
     private bool _disposed;
     private bool _addressFocused;
     private string? _acceleratorScriptId;
-    private AppliedBackdrop _backdrop = AppliedBackdrop.None;
     private NavigationTarget? _pendingTarget;
     private bool _historyRecordedForCurrent;
     private ulong _latestNavigationId;
@@ -47,7 +44,6 @@ public partial class CompactWindow : Window
 
     public CompactWindow(
         MainViewModel main,
-        ThemeService theme,
         SettingsService settings,
         ProfileDataService data,
         WebViewEnvironmentService environments,
@@ -56,7 +52,6 @@ public partial class CompactWindow : Window
         InitializeComponent();
 
         _main = main;
-        _theme = theme;
         _settings = settings;
         _data = data;
         _environments = environments;
@@ -66,7 +61,6 @@ public partial class CompactWindow : Window
         WindowControls.MinimizeRequested += OnMinimizeRequested;
         WindowControls.MaximizeRequested += OnMaximizeRequested;
         WindowControls.CloseRequested += OnCloseRequested;
-        _theme.ThemeChanged += OnThemeChanged;
         _settings.Changed += OnSettingsChanged;
         _main.ProfileChanged += OnProfileChanged;
 
@@ -104,9 +98,7 @@ public partial class CompactWindow : Window
 
     private void OnSourceInitialized(object? sender, EventArgs e)
     {
-        _sourceInitialized = true;
         WindowSizing.ClampToWorkArea(this);
-        ApplyBackdrop();
     }
 
     private void OnLoaded(object sender, RoutedEventArgs e)
@@ -1067,23 +1059,7 @@ public partial class CompactWindow : Window
         }
     }
 
-    // ----- Theme / settings / lifecycle -----
-
-    private void ApplyBackdrop()
-    {
-        if (!_sourceInitialized)
-        {
-            return;
-        }
-
-        _backdrop = WindowEffects.Apply(this, _settings.Current.Appearance.Backdrop, _theme.IsDark);
-        if (TryFindResource("WindowBackgroundBrush") is Brush solid)
-        {
-            Background = WindowEffects.WindowBackgroundFor(_backdrop, solid);
-        }
-    }
-
-    private void OnThemeChanged(object? sender, EventArgs e) => ApplyBackdrop();
+    // ----- Settings / lifecycle -----
 
     private void OnSettingsChanged(object? sender, AppSettings settings)
     {
@@ -1139,7 +1115,6 @@ public partial class CompactWindow : Window
         WindowControls.MinimizeRequested -= OnMinimizeRequested;
         WindowControls.MaximizeRequested -= OnMaximizeRequested;
         WindowControls.CloseRequested -= OnCloseRequested;
-        _theme.ThemeChanged -= OnThemeChanged;
         _settings.Changed -= OnSettingsChanged;
         _main.ProfileChanged -= OnProfileChanged;
 

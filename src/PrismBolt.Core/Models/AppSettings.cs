@@ -13,14 +13,6 @@ public enum TabPlacement
     Top,
 }
 
-public enum WindowBackdropMode
-{
-    Auto,
-    Mica,
-    Acrylic,
-    Solid,
-}
-
 public enum WallpaperKind
 {
     Solid,
@@ -119,7 +111,6 @@ public sealed class AppearanceSettings
 {
     public ThemeMode Theme { get; set; } = ThemeMode.Dark;
     public string AccentColor { get; set; } = "#FFFFFFFF";
-    public WindowBackdropMode Backdrop { get; set; } = WindowBackdropMode.Auto;
 }
 
 public sealed class LayoutSettings

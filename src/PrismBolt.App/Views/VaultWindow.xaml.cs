@@ -17,14 +17,11 @@ public partial class VaultWindow : Window
 {
     private readonly MainViewModel _main;
     private readonly VaultService _vault;
-    private readonly ThemeService _theme;
     private readonly SettingsService _settings;
     private readonly FileLogger _log;
     private readonly ObservableCollection<PasswordEntry> _entries = new();
     private readonly DispatcherTimer _searchTimer;
 
-    private AppliedBackdrop _backdrop = AppliedBackdrop.None;
-    private bool _sourceInitialized;
     private bool _loading;
     private bool _busy;
     private long _editingId;
@@ -32,7 +29,6 @@ public partial class VaultWindow : Window
     public VaultWindow(
         MainViewModel main,
         VaultService vault,
-        ThemeService theme,
         SettingsService settings,
         FileLogger log)
     {
@@ -40,7 +36,6 @@ public partial class VaultWindow : Window
 
         _main = main;
         _vault = vault;
-        _theme = theme;
         _settings = settings;
         _log = log;
 
@@ -617,23 +612,7 @@ public partial class VaultWindow : Window
 
     private void OnSourceInitialized(object? sender, EventArgs e)
     {
-        _sourceInitialized = true;
         WindowSizing.ClampToWorkArea(this, margin: 24, owner: Owner);
-        ApplyBackdrop();
-    }
-
-    private void ApplyBackdrop()
-    {
-        if (!_sourceInitialized)
-        {
-            return;
-        }
-
-        _backdrop = WindowEffects.Apply(this, _settings.Current.Appearance.Backdrop, _theme.IsDark);
-        if (TryFindResource("WindowBackgroundBrush") is Brush solid)
-        {
-            Background = WindowEffects.WindowBackgroundFor(_backdrop, solid);
-        }
     }
 
     private void OnTitleBarMouseDown(object sender, MouseButtonEventArgs e)

@@ -81,14 +81,6 @@ public sealed partial class SettingsViewModel : ObservableObject
         new(ThemeMode.System, "Follow system"),
     ];
 
-    public IReadOnlyList<SettingOption<WindowBackdropMode>> BackdropOptions { get; } =
-    [
-        new(WindowBackdropMode.Auto, "Automatic"),
-        new(WindowBackdropMode.Mica, "Mica (Windows 11)"),
-        new(WindowBackdropMode.Acrylic, "Acrylic"),
-        new(WindowBackdropMode.Solid, "Solid"),
-    ];
-
     public IReadOnlyList<SettingOption<TabPlacement>> TabPlacementOptions { get; } =
     [
         new(TabPlacement.Side, "Sidebar"),
@@ -155,9 +147,6 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     [ObservableProperty]
     private ThemeMode _theme;
-
-    [ObservableProperty]
-    private WindowBackdropMode _backdrop;
 
     [ObservableProperty]
     private string _accentColor = "#FFFFFFFF";
@@ -331,7 +320,6 @@ public sealed partial class SettingsViewModel : ObservableObject
     private void LoadFrom(AppSettings s)
     {
         Theme = s.Appearance.Theme;
-        Backdrop = s.Appearance.Backdrop;
         AccentColor = s.Appearance.AccentColor;
         UiFont = s.Fonts.UiFont;
 
@@ -532,7 +520,6 @@ public sealed partial class SettingsViewModel : ObservableObject
         var result = SettingsStore.Clone(_draft);
 
         result.Appearance.Theme = Theme;
-        result.Appearance.Backdrop = Backdrop;
         result.Appearance.AccentColor = accent;
 
         result.Fonts.UiFont = string.IsNullOrWhiteSpace(UiFont) ? "Geist" : UiFont;

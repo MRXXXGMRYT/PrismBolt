@@ -1,6 +1,5 @@
 using System.Windows;
 using System.Windows.Input;
-using System.Windows.Media;
 using PrismBolt.App.Services;
 using PrismBolt.App.ViewModels;
 using PrismBolt.Core.Models;
@@ -12,19 +11,14 @@ public partial class SiteSettingsWindow : Window
     private readonly MainViewModel _main;
     private readonly TabSession _session;
     private readonly SiteSettingsViewModel _vm;
-    private readonly ThemeService _theme;
-    private readonly SettingsService _settings;
     private readonly FileLogger _log;
 
-    private AppliedBackdrop _backdrop = AppliedBackdrop.None;
-    private bool _sourceInitialized;
     private bool _busy;
 
     public SiteSettingsWindow(
         MainViewModel main,
         TabSession session,
         SiteSettings settings,
-        ThemeService theme,
         SettingsService appSettings,
         FileLogger log)
     {
@@ -32,8 +26,6 @@ public partial class SiteSettingsWindow : Window
 
         _main = main;
         _session = session;
-        _theme = theme;
-        _settings = appSettings;
         _log = log;
         _vm = new SiteSettingsViewModel(settings, appSettings.Current.AdBlock.Enabled, session.IsPrivateTab);
         DataContext = _vm;
@@ -166,23 +158,7 @@ public partial class SiteSettingsWindow : Window
 
     private void OnSourceInitialized(object? sender, EventArgs e)
     {
-        _sourceInitialized = true;
         WindowSizing.ClampToWorkArea(this, margin: 24, owner: Owner);
-        ApplyBackdrop();
-    }
-
-    private void ApplyBackdrop()
-    {
-        if (!_sourceInitialized)
-        {
-            return;
-        }
-
-        _backdrop = WindowEffects.Apply(this, _settings.Current.Appearance.Backdrop, _theme.IsDark);
-        if (TryFindResource("WindowBackgroundBrush") is Brush solid)
-        {
-            Background = WindowEffects.WindowBackgroundFor(_backdrop, solid);
-        }
     }
 
     private void OnTitleBarMouseDown(object sender, MouseButtonEventArgs e)
