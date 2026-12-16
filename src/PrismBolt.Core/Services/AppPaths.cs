@@ -35,11 +35,15 @@ public sealed class AppPaths
     public string FontCacheDirectory => Path.Combine(DataRoot, "fontcache");
     public string FaviconsDirectory => Path.Combine(DataRoot, "favicons");
     public string LogsDirectory => Path.Combine(DataRoot, "logs");
+    public string SyncDeviceFile => Path.Combine(DataRoot, "sync-device.json");
+    public string McpConnectionFile => Path.Combine(DataRoot, "mcp.json");
+    public string UpdaterConfigFile => Path.Combine(DataRoot, "updater.json");
 
     public string ProfileDirectory(string profileId) => Path.Combine(ProfilesDirectory, Sanitize(profileId));
     public string SettingsFile(string profileId) => Path.Combine(ProfileDirectory(profileId), "settings.json");
     public string BrowserDatabaseFile(string profileId) => Path.Combine(ProfileDirectory(profileId), "browser.db");
     public string VaultDatabaseFile(string profileId) => Path.Combine(ProfileDirectory(profileId), "vault.db");
+    public string SyncStateFile(string profileId) => Path.Combine(ProfileDirectory(profileId), "sync-state.json");
     public string WebViewDataFolder(string profileId) => Path.Combine(WebViewRoot, Sanitize(profileId));
     public string PrivateWebViewRoot => Path.Combine(WebViewRoot, "private");
     public string PrivateWebViewProfileFolder(string profileId) => Path.Combine(PrivateWebViewRoot, Sanitize(profileId));

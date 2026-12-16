@@ -11,7 +11,7 @@ public sealed class BrowserDatabaseTests
         using var db = new TestDatabase();
 
         Assert.True(File.Exists(db.DatabasePath));
-        Assert.Equal(3, db.Database.GetSchemaVersion());
+        Assert.Equal(4, db.Database.GetSchemaVersion());
     }
 
     [Fact]
@@ -54,7 +54,7 @@ public sealed class BrowserDatabaseTests
 
         var reopened = db.Reopen();
 
-        Assert.Equal(3, reopened.GetSchemaVersion());
+        Assert.Equal(4, reopened.GetSchemaVersion());
     }
 
     [Fact]
@@ -107,7 +107,7 @@ public sealed class BrowserDatabaseTests
 
             var database = new BrowserDatabase(path);
 
-            Assert.Equal(3, database.GetSchemaVersion());
+            Assert.Equal(4, database.GetSchemaVersion());
             var tables = ListTables(database);
             Assert.Contains("spaces", tables);
             Assert.Contains("bookmarks", tables);

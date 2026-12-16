@@ -150,8 +150,8 @@ public sealed class PinRepository
         {
             insert.Transaction = transaction;
             insert.CommandText = """
-                INSERT INTO pinned_items (space_id, parent_id, kind, title, url, position, created_at)
-                VALUES ($space, $parent, $kind, $title, $url, $position, $createdAt);
+                INSERT INTO pinned_items (space_id, parent_id, kind, title, url, position, created_at, sync_id)
+                VALUES ($space, $parent, $kind, $title, $url, $position, $createdAt, $syncId);
                 SELECT last_insert_rowid();
                 """;
             insert.Parameters.AddWithValue("$space", item.SpaceId);
@@ -161,6 +161,7 @@ public sealed class PinRepository
             insert.Parameters.AddWithValue("$url", item.Url);
             insert.Parameters.AddWithValue("$position", item.Position);
             insert.Parameters.AddWithValue("$createdAt", item.CreatedAt.ToUnixTimeMilliseconds());
+            insert.Parameters.AddWithValue("$syncId", Guid.NewGuid().ToString("N"));
             item.Id = Convert.ToInt64(await insert.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false));
         }
 

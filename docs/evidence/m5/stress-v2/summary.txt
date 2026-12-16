@@ -1,0 +1,124 @@
+﻿[02:30:11] == Mixed round 1 (Debug x4 + Release x1) ==
+[02:30:11] START round-job mixed-r1-d1 (Debug) pid=14816
+[02:30:11] START round-job mixed-r1-d2 (Debug) pid=9436
+[02:30:11] START round-job mixed-r1-d3 (Debug) pid=4540
+[02:30:11] START round-job mixed-r1-d4 (Debug) pid=12820
+[02:30:11] START round-job mixed-r1-rel1 (Release) pid=14200
+[02:31:00] PASS round=1 job=mixed-r1-d1 config=Debug exit=0 failed=0 passed=407 total=407 trx=True seconds=48.7 log=C:\Users\pc\AppData\Local\Temp\opencode\m5-stress-v2\logs\mixed-r1-d1.log
+[02:31:00] PASS round=1 job=mixed-r1-d2 config=Debug exit=0 failed=0 passed=407 total=407 trx=True seconds=48.8 log=C:\Users\pc\AppData\Local\Temp\opencode\m5-stress-v2\logs\mixed-r1-d2.log
+[02:31:00] PASS round=1 job=mixed-r1-d3 config=Debug exit=0 failed=0 passed=407 total=407 trx=True seconds=48.7 log=C:\Users\pc\AppData\Local\Temp\opencode\m5-stress-v2\logs\mixed-r1-d3.log
+[02:31:00] PASS round=1 job=mixed-r1-d4 config=Debug exit=0 failed=0 passed=407 total=407 trx=True seconds=48.7 log=C:\Users\pc\AppData\Local\Temp\opencode\m5-stress-v2\logs\mixed-r1-d4.log
+[02:31:00] PASS round=1 job=mixed-r1-rel1 config=Release exit=0 failed=0 passed=407 total=407 trx=True seconds=48.7 log=C:\Users\pc\AppData\Local\Temp\opencode\m5-stress-v2\logs\mixed-r1-rel1.log
+[02:31:00] == Mixed round 2 (Debug x4 + Release x1) ==
+[02:31:00] START round-job mixed-r2-d1 (Debug) pid=7052
+[02:31:00] START round-job mixed-r2-d2 (Debug) pid=9212
+[02:31:00] START round-job mixed-r2-d3 (Debug) pid=14452
+[02:31:00] START round-job mixed-r2-d4 (Debug) pid=14228
+[02:31:00] START round-job mixed-r2-rel1 (Release) pid=16372
+[02:31:46] PASS round=2 job=mixed-r2-d1 config=Debug exit=0 failed=0 passed=407 total=407 trx=True seconds=46.3 log=C:\Users\pc\AppData\Local\Temp\opencode\m5-stress-v2\logs\mixed-r2-d1.log
+[02:31:46] PASS round=2 job=mixed-r2-d2 config=Debug exit=0 failed=0 passed=407 total=407 trx=True seconds=46.3 log=C:\Users\pc\AppData\Local\Temp\opencode\m5-stress-v2\logs\mixed-r2-d2.log
+[02:31:46] PASS round=2 job=mixed-r2-d3 config=Debug exit=0 failed=0 passed=407 total=407 trx=True seconds=46.3 log=C:\Users\pc\AppData\Local\Temp\opencode\m5-stress-v2\logs\mixed-r2-d3.log
+[02:31:46] PASS round=2 job=mixed-r2-d4 config=Debug exit=0 failed=0 passed=407 total=407 trx=True seconds=46.2 log=C:\Users\pc\AppData\Local\Temp\opencode\m5-stress-v2\logs\mixed-r2-d4.log
+[02:31:46] PASS round=2 job=mixed-r2-rel1 config=Release exit=0 failed=0 passed=407 total=407 trx=True seconds=46.2 log=C:\Users\pc\AppData\Local\Temp\opencode\m5-stress-v2\logs\mixed-r2-rel1.log
+[02:31:46] == Mixed round 3 (Debug x4 + Release x1) ==
+[02:31:46] START round-job mixed-r3-d1 (Debug) pid=16244
+[02:31:46] START round-job mixed-r3-d2 (Debug) pid=15220
+[02:31:46] START round-job mixed-r3-d3 (Debug) pid=8856
+[02:31:46] START round-job mixed-r3-d4 (Debug) pid=15912
+[02:31:46] START round-job mixed-r3-rel1 (Release) pid=964
+[02:32:34] PASS round=3 job=mixed-r3-d1 config=Debug exit=0 failed=0 passed=407 total=407 trx=True seconds=48 log=C:\Users\pc\AppData\Local\Temp\opencode\m5-stress-v2\logs\mixed-r3-d1.log
+[02:32:34] PASS round=3 job=mixed-r3-d2 config=Debug exit=0 failed=0 passed=407 total=407 trx=True seconds=48 log=C:\Users\pc\AppData\Local\Temp\opencode\m5-stress-v2\logs\mixed-r3-d2.log
+[02:32:34] PASS round=3 job=mixed-r3-d3 config=Debug exit=0 failed=0 passed=407 total=407 trx=True seconds=48 log=C:\Users\pc\AppData\Local\Temp\opencode\m5-stress-v2\logs\mixed-r3-d3.log
+[02:32:34] PASS round=3 job=mixed-r3-d4 config=Debug exit=0 failed=0 passed=407 total=407 trx=True seconds=48 log=C:\Users\pc\AppData\Local\Temp\opencode\m5-stress-v2\logs\mixed-r3-d4.log
+[02:32:34] PASS round=3 job=mixed-r3-rel1 config=Release exit=0 failed=0 passed=407 total=407 trx=True seconds=47.9 log=C:\Users\pc\AppData\Local\Temp\opencode\m5-stress-v2\logs\mixed-r3-rel1.log
+[02:32:34] == Mixed round 4 (Debug x4 + Release x1) ==
+[02:32:34] START round-job mixed-r4-d1 (Debug) pid=1960
+[02:32:34] START round-job mixed-r4-d2 (Debug) pid=3772
+[02:32:34] START round-job mixed-r4-d3 (Debug) pid=15372
+[02:32:34] START round-job mixed-r4-d4 (Debug) pid=12836
+[02:32:34] START round-job mixed-r4-rel1 (Release) pid=4624
+[02:33:23] PASS round=4 job=mixed-r4-d1 config=Debug exit=0 failed=0 passed=407 total=407 trx=True seconds=48.8 log=C:\Users\pc\AppData\Local\Temp\opencode\m5-stress-v2\logs\mixed-r4-d1.log
+[02:33:23] PASS round=4 job=mixed-r4-d2 config=Debug exit=0 failed=0 passed=407 total=407 trx=True seconds=48.8 log=C:\Users\pc\AppData\Local\Temp\opencode\m5-stress-v2\logs\mixed-r4-d2.log
+[02:33:23] PASS round=4 job=mixed-r4-d3 config=Debug exit=0 failed=0 passed=407 total=407 trx=True seconds=48.7 log=C:\Users\pc\AppData\Local\Temp\opencode\m5-stress-v2\logs\mixed-r4-d3.log
+[02:33:23] PASS round=4 job=mixed-r4-d4 config=Debug exit=0 failed=0 passed=407 total=407 trx=True seconds=48.7 log=C:\Users\pc\AppData\Local\Temp\opencode\m5-stress-v2\logs\mixed-r4-d4.log
+[02:33:23] PASS round=4 job=mixed-r4-rel1 config=Release exit=0 failed=0 passed=407 total=407 trx=True seconds=48.7 log=C:\Users\pc\AppData\Local\Temp\opencode\m5-stress-v2\logs\mixed-r4-rel1.log
+[02:33:23] == Mixed round 5 (Debug x4 + Release x1) ==
+[02:33:23] START round-job mixed-r5-d1 (Debug) pid=16852
+[02:33:23] START round-job mixed-r5-d2 (Debug) pid=11000
+[02:33:23] START round-job mixed-r5-d3 (Debug) pid=17168
+[02:33:23] START round-job mixed-r5-d4 (Debug) pid=9632
+[02:33:23] START round-job mixed-r5-rel1 (Release) pid=15368
+[02:34:08] PASS round=5 job=mixed-r5-d1 config=Debug exit=0 failed=0 passed=407 total=407 trx=True seconds=44.8 log=C:\Users\pc\AppData\Local\Temp\opencode\m5-stress-v2\logs\mixed-r5-d1.log
+[02:34:08] PASS round=5 job=mixed-r5-d2 config=Debug exit=0 failed=0 passed=407 total=407 trx=True seconds=44.8 log=C:\Users\pc\AppData\Local\Temp\opencode\m5-stress-v2\logs\mixed-r5-d2.log
+[02:34:08] PASS round=5 job=mixed-r5-d3 config=Debug exit=0 failed=0 passed=407 total=407 trx=True seconds=44.8 log=C:\Users\pc\AppData\Local\Temp\opencode\m5-stress-v2\logs\mixed-r5-d3.log
+[02:34:08] PASS round=5 job=mixed-r5-d4 config=Debug exit=0 failed=0 passed=407 total=407 trx=True seconds=44.8 log=C:\Users\pc\AppData\Local\Temp\opencode\m5-stress-v2\logs\mixed-r5-d4.log
+[02:34:08] PASS round=5 job=mixed-r5-rel1 config=Release exit=0 failed=0 passed=407 total=407 trx=True seconds=44.7 log=C:\Users\pc\AppData\Local\Temp\opencode\m5-stress-v2\logs\mixed-r5-rel1.log
+[02:34:08] == Mixed round 6 (Debug x4 + Release x1) ==
+[02:34:08] START round-job mixed-r6-d1 (Debug) pid=1036
+[02:34:08] START round-job mixed-r6-d2 (Debug) pid=3488
+[02:34:08] START round-job mixed-r6-d3 (Debug) pid=12580
+[02:34:08] START round-job mixed-r6-d4 (Debug) pid=2860
+[02:34:08] START round-job mixed-r6-rel1 (Release) pid=14896
+[02:34:56] PASS round=6 job=mixed-r6-d1 config=Debug exit=0 failed=0 passed=407 total=407 trx=True seconds=47.8 log=C:\Users\pc\AppData\Local\Temp\opencode\m5-stress-v2\logs\mixed-r6-d1.log
+[02:34:56] PASS round=6 job=mixed-r6-d2 config=Debug exit=0 failed=0 passed=407 total=407 trx=True seconds=47.8 log=C:\Users\pc\AppData\Local\Temp\opencode\m5-stress-v2\logs\mixed-r6-d2.log
+[02:34:56] PASS round=6 job=mixed-r6-d3 config=Debug exit=0 failed=0 passed=407 total=407 trx=True seconds=47.8 log=C:\Users\pc\AppData\Local\Temp\opencode\m5-stress-v2\logs\mixed-r6-d3.log
+[02:34:56] PASS round=6 job=mixed-r6-d4 config=Debug exit=0 failed=0 passed=407 total=407 trx=True seconds=47.7 log=C:\Users\pc\AppData\Local\Temp\opencode\m5-stress-v2\logs\mixed-r6-d4.log
+[02:34:56] PASS round=6 job=mixed-r6-rel1 config=Release exit=0 failed=0 passed=407 total=407 trx=True seconds=47.7 log=C:\Users\pc\AppData\Local\Temp\opencode\m5-stress-v2\logs\mixed-r6-rel1.log
+[02:34:56] == Mixed round 7 (Debug x4 + Release x1) ==
+[02:34:56] START round-job mixed-r7-d1 (Debug) pid=9844
+[02:34:56] START round-job mixed-r7-d2 (Debug) pid=8056
+[02:34:56] START round-job mixed-r7-d3 (Debug) pid=10340
+[02:34:56] START round-job mixed-r7-d4 (Debug) pid=12904
+[02:34:56] START round-job mixed-r7-rel1 (Release) pid=12408
+[02:35:44] PASS round=7 job=mixed-r7-d1 config=Debug exit=0 failed=0 passed=407 total=407 trx=True seconds=48.4 log=C:\Users\pc\AppData\Local\Temp\opencode\m5-stress-v2\logs\mixed-r7-d1.log
+[02:35:44] PASS round=7 job=mixed-r7-d2 config=Debug exit=0 failed=0 passed=407 total=407 trx=True seconds=48.4 log=C:\Users\pc\AppData\Local\Temp\opencode\m5-stress-v2\logs\mixed-r7-d2.log
+[02:35:44] PASS round=7 job=mixed-r7-d3 config=Debug exit=0 failed=0 passed=407 total=407 trx=True seconds=48.4 log=C:\Users\pc\AppData\Local\Temp\opencode\m5-stress-v2\logs\mixed-r7-d3.log
+[02:35:44] PASS round=7 job=mixed-r7-d4 config=Debug exit=0 failed=0 passed=407 total=407 trx=True seconds=48.3 log=C:\Users\pc\AppData\Local\Temp\opencode\m5-stress-v2\logs\mixed-r7-d4.log
+[02:35:45] PASS round=7 job=mixed-r7-rel1 config=Release exit=0 failed=0 passed=407 total=407 trx=True seconds=48.3 log=C:\Users\pc\AppData\Local\Temp\opencode\m5-stress-v2\logs\mixed-r7-rel1.log
+[02:35:45] == Mixed round 8 (Debug x4 + Release x1) ==
+[02:35:45] START round-job mixed-r8-d1 (Debug) pid=16192
+[02:35:45] START round-job mixed-r8-d2 (Debug) pid=9944
+[02:35:45] START round-job mixed-r8-d3 (Debug) pid=14960
+[02:35:45] START round-job mixed-r8-d4 (Debug) pid=16456
+[02:35:45] START round-job mixed-r8-rel1 (Release) pid=5144
+[02:36:37] PASS round=8 job=mixed-r8-d1 config=Debug exit=0 failed=0 passed=407 total=407 trx=True seconds=52.1 log=C:\Users\pc\AppData\Local\Temp\opencode\m5-stress-v2\logs\mixed-r8-d1.log
+[02:36:37] PASS round=8 job=mixed-r8-d2 config=Debug exit=0 failed=0 passed=407 total=407 trx=True seconds=52.1 log=C:\Users\pc\AppData\Local\Temp\opencode\m5-stress-v2\logs\mixed-r8-d2.log
+[02:36:37] PASS round=8 job=mixed-r8-d3 config=Debug exit=0 failed=0 passed=407 total=407 trx=True seconds=52.1 log=C:\Users\pc\AppData\Local\Temp\opencode\m5-stress-v2\logs\mixed-r8-d3.log
+[02:36:37] PASS round=8 job=mixed-r8-d4 config=Debug exit=0 failed=0 passed=407 total=407 trx=True seconds=52 log=C:\Users\pc\AppData\Local\Temp\opencode\m5-stress-v2\logs\mixed-r8-d4.log
+[02:36:37] PASS round=8 job=mixed-r8-rel1 config=Release exit=0 failed=0 passed=407 total=407 trx=True seconds=52 log=C:\Users\pc\AppData\Local\Temp\opencode\m5-stress-v2\logs\mixed-r8-rel1.log
+[02:36:37] == Heavy round 1 (Debug x8) ==
+[02:36:37] START round-job heavy-r1-d1 (Debug) pid=1972
+[02:36:37] START round-job heavy-r1-d2 (Debug) pid=8240
+[02:36:37] START round-job heavy-r1-d3 (Debug) pid=14452
+[02:36:37] START round-job heavy-r1-d4 (Debug) pid=14256
+[02:36:37] START round-job heavy-r1-d5 (Debug) pid=12920
+[02:36:37] START round-job heavy-r1-d6 (Debug) pid=17380
+[02:36:37] START round-job heavy-r1-d7 (Debug) pid=12332
+[02:36:37] START round-job heavy-r1-d8 (Debug) pid=17404
+[02:38:46] PASS round=9 job=heavy-r1-d1 config=Debug exit=0 failed=0 passed=407 total=407 trx=True seconds=129.1 log=C:\Users\pc\AppData\Local\Temp\opencode\m5-stress-v2\logs\heavy-r1-d1.log
+[02:38:46] PASS round=9 job=heavy-r1-d2 config=Debug exit=0 failed=0 passed=407 total=407 trx=True seconds=129.1 log=C:\Users\pc\AppData\Local\Temp\opencode\m5-stress-v2\logs\heavy-r1-d2.log
+[02:38:46] PASS round=9 job=heavy-r1-d3 config=Debug exit=0 failed=0 passed=407 total=407 trx=True seconds=129.1 log=C:\Users\pc\AppData\Local\Temp\opencode\m5-stress-v2\logs\heavy-r1-d3.log
+[02:38:46] PASS round=9 job=heavy-r1-d4 config=Debug exit=0 failed=0 passed=407 total=407 trx=True seconds=129.1 log=C:\Users\pc\AppData\Local\Temp\opencode\m5-stress-v2\logs\heavy-r1-d4.log
+[02:38:46] PASS round=9 job=heavy-r1-d5 config=Debug exit=0 failed=0 passed=407 total=407 trx=True seconds=129 log=C:\Users\pc\AppData\Local\Temp\opencode\m5-stress-v2\logs\heavy-r1-d5.log
+[02:38:46] PASS round=9 job=heavy-r1-d6 config=Debug exit=0 failed=0 passed=407 total=407 trx=True seconds=129 log=C:\Users\pc\AppData\Local\Temp\opencode\m5-stress-v2\logs\heavy-r1-d6.log
+[02:38:46] PASS round=9 job=heavy-r1-d7 config=Debug exit=0 failed=0 passed=407 total=407 trx=True seconds=129 log=C:\Users\pc\AppData\Local\Temp\opencode\m5-stress-v2\logs\heavy-r1-d7.log
+[02:38:46] PASS round=9 job=heavy-r1-d8 config=Debug exit=0 failed=0 passed=407 total=407 trx=True seconds=129 log=C:\Users\pc\AppData\Local\Temp\opencode\m5-stress-v2\logs\heavy-r1-d8.log
+[02:38:46] == Heavy round 2 (Debug x8) ==
+[02:38:46] START round-job heavy-r2-d1 (Debug) pid=6600
+[02:38:46] START round-job heavy-r2-d2 (Debug) pid=11700
+[02:38:46] START round-job heavy-r2-d3 (Debug) pid=8908
+[02:38:46] START round-job heavy-r2-d4 (Debug) pid=12292
+[02:38:46] START round-job heavy-r2-d5 (Debug) pid=7016
+[02:38:46] START round-job heavy-r2-d6 (Debug) pid=13236
+[02:38:47] START round-job heavy-r2-d7 (Debug) pid=13500
+[02:38:47] START round-job heavy-r2-d8 (Debug) pid=14028
+[02:40:26] PASS round=10 job=heavy-r2-d1 config=Debug exit=0 failed=0 passed=407 total=407 trx=True seconds=100.1 log=C:\Users\pc\AppData\Local\Temp\opencode\m5-stress-v2\logs\heavy-r2-d1.log
+[02:40:26] PASS round=10 job=heavy-r2-d2 config=Debug exit=0 failed=0 passed=407 total=407 trx=True seconds=100 log=C:\Users\pc\AppData\Local\Temp\opencode\m5-stress-v2\logs\heavy-r2-d2.log
+[02:40:26] PASS round=10 job=heavy-r2-d3 config=Debug exit=0 failed=0 passed=407 total=407 trx=True seconds=100 log=C:\Users\pc\AppData\Local\Temp\opencode\m5-stress-v2\logs\heavy-r2-d3.log
+[02:40:26] PASS round=10 job=heavy-r2-d4 config=Debug exit=0 failed=0 passed=407 total=407 trx=True seconds=100 log=C:\Users\pc\AppData\Local\Temp\opencode\m5-stress-v2\logs\heavy-r2-d4.log
+[02:40:26] PASS round=10 job=heavy-r2-d5 config=Debug exit=0 failed=0 passed=407 total=407 trx=True seconds=99.9 log=C:\Users\pc\AppData\Local\Temp\opencode\m5-stress-v2\logs\heavy-r2-d5.log
+[02:40:26] PASS round=10 job=heavy-r2-d6 config=Debug exit=0 failed=0 passed=407 total=407 trx=True seconds=99.8 log=C:\Users\pc\AppData\Local\Temp\opencode\m5-stress-v2\logs\heavy-r2-d6.log
+[02:40:26] PASS round=10 job=heavy-r2-d7 config=Debug exit=0 failed=0 passed=407 total=407 trx=True seconds=99.7 log=C:\Users\pc\AppData\Local\Temp\opencode\m5-stress-v2\logs\heavy-r2-d7.log
+[02:40:26] PASS round=10 job=heavy-r2-d8 config=Debug exit=0 failed=0 passed=407 total=407 trx=True seconds=99.7 log=C:\Users\pc\AppData\Local\Temp\opencode\m5-stress-v2\logs\heavy-r2-d8.log
+[02:40:26] STRESS SUMMARY: runs=56 passed=56 failed=0 elapsed_seconds=615.6
+[02:40:26] Output: C:\Users\pc\AppData\Local\Temp\opencode\m5-stress-v2 (logs=C:\Users\pc\AppData\Local\Temp\opencode\m5-stress-v2\logs, trx=C:\Users\pc\AppData\Local\Temp\opencode\m5-stress-v2\trx)

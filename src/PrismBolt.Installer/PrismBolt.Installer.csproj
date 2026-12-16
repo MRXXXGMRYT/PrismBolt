@@ -5,9 +5,28 @@
     <UseWPF>true</UseWPF>
     <AssemblyName>installer</AssemblyName>
     <RootNamespace>PrismBolt.Installer</RootNamespace>
+    <ApplicationIcon>..\PrismBolt.App\Assets\AppIcon.ico</ApplicationIcon>
+    <PayloadZip Condition="'$(PayloadZip)' == ''">$(MSBuildProjectDirectory)\..\..\artifacts\PrismBolt-win-x64.zip</PayloadZip>
   </PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\PrismBolt.Core\PrismBolt.Core.csproj" />
   </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\PrismBolt.App\Icons\LucideIcons.cs" Link="Icons\LucideIcons.cs" />
+    <Resource Include="..\PrismBolt.App\Assets\Fonts\geist\Geist-Regular.ttf" Link="Assets\Fonts\geist\Geist-Regular.ttf" />
+    <Resource Include="..\PrismBolt.App\Assets\Fonts\geist\Geist-Medium.ttf" Link="Assets\Fonts\geist\Geist-Medium.ttf" />
+    <Resource Include="..\PrismBolt.App\Assets\Fonts\geist\Geist-SemiBold.ttf" Link="Assets\Fonts\geist\Geist-SemiBold.ttf" />
+    <Resource Include="..\PrismBolt.App\Assets\Fonts\ibm-plex-serif\IBMPlexSerif-SemiBold.ttf" Link="Assets\Fonts\ibm-plex-serif\IBMPlexSerif-SemiBold.ttf" />
+    <Resource Include="..\PrismBolt.App\Assets\Fonts\lucide\lucide.ttf" Link="Assets\Fonts\lucide\lucide.ttf" />
+  </ItemGroup>
+
+  <ItemGroup Condition="Exists('$(PayloadZip)')">
+    <EmbeddedResource Include="$(PayloadZip)" LogicalName="PrismBolt.Payload.zip" />
+  </ItemGroup>
+
+  <Target Name="ReportMissingPayload" BeforeTargets="BeforeBuild" Condition="!Exists('$(PayloadZip)')">
+    <Message Importance="high" Text="installer: no payload zip at '$(PayloadZip)'; building without an embedded payload." />
+  </Target>
 </Project>

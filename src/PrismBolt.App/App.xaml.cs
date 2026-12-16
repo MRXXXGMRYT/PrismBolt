@@ -97,6 +97,8 @@ public partial class App : Application
             services.AddSingleton<AdBlockService>();
             services.AddSingleton<VaultService>();
             services.AddSingleton<UserscriptService>();
+            services.AddSingleton<SyncService>();
+            services.AddSingleton<McpBridgeService>();
             services.AddSingleton<MainViewModel>();
             services.AddTransient<SettingsViewModel>();
             services.AddTransient<SettingsWindow>();
@@ -137,6 +139,14 @@ public partial class App : Application
             MainWindow = window;
             window.Show();
             _mainReady = true;
+
+            // The sync engine and MCP bridge operate on live UI state; wire them to the
+            // view model after the main window (and its profile data) exist.
+            var mainViewModel = Services.GetRequiredService<MainViewModel>();
+            Services.GetRequiredService<SyncService>().Attach(mainViewModel);
+            var mcpBridge = Services.GetRequiredService<McpBridgeService>();
+            mcpBridge.Attach(mainViewModel);
+            mcpBridge.ApplySettings();
 
             if (e.Args.Length > 0)
             {

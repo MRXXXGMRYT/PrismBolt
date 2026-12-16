@@ -205,6 +205,9 @@ public sealed class SyncSettings
     public bool AutoSync { get; set; }
     public int IntervalMinutes { get; set; } = 15;
     public string? LastSyncUtc { get; set; }
+
+    /// <summary>Open tabs are included as a snapshot in the sync bundle.</summary>
+    public bool SyncOpenTabs { get; set; } = true;
 }
 
 public sealed class AdBlockSettings

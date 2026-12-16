@@ -641,8 +641,36 @@ public sealed partial class TabSession
         }
     }
 
-    private static (double Width, double Height) ReadLayoutSize(string json)
+    /// <summary>Returns visible page text for the local MCP bridge. Never called for private tabs.</summary>
+    public async Task<string?> GetPageTextAsync(int maxChars = 20_000)
     {
+        if (_core is null || _tab.IsHomeVisible || _tab.HasError || _disposed)
+        {
+            return null;
+        }
+
+        maxChars = Math.Clamp(maxChars, 100, 20_000);
+        Resume();
+        try
+        {
+            var script = $$"""
+                (function () {
+                    var text = document.body ? document.body.innerText : '';
+                    text = (text || '').replace(/\s+/g, ' ').trim();
+                    return text.slice(0, {{maxChars}});
+                })()
+                """;
+            var json = await _core.ExecuteScriptAsync(script).ConfigureAwait(true);
+            return JsonSerializer.Deserialize<string>(json);
+        }
+        catch (Exception ex)
+        {
+            _log.Warn($"Page text extraction failed: {ex.Message}");
+            return null;
+        }
+    }
+
+    private static (double Width, double Height) ReadLayoutSize(string json)    {
         try
         {
             using var document = JsonDocument.Parse(json);

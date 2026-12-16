@@ -54,9 +54,20 @@ public sealed partial class SettingsViewModel : ObservableObject
     private readonly ThemeService _themeService;
     private readonly AppPaths _paths;
     private readonly FileLogger _log;
+    private readonly SyncService _sync;
+    private readonly McpBridgeService _mcp;
     private readonly AppSettings _draft;
 
     private static readonly int[] VaultAutoLockValues = [1, 5, 15, 30, 60, 120, 240];
+    private static readonly int[] SyncIntervalValues = [5, 15, 30, 60];
+
+    public IReadOnlyList<SettingOption<int>> SyncIntervalOptions { get; } =
+    [
+        new(5, "Every 5 minutes"),
+        new(15, "Every 15 minutes"),
+        new(30, "Every 30 minutes"),
+        new(60, "Every hour"),
+    ];
 
     public IReadOnlyList<SettingOption<int>> VaultAutoLockOptions { get; } =
     [
@@ -259,6 +270,53 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     private int _vaultAutoLockMinutes = 15;
 
+    [ObservableProperty]
+    private string _syncFolderPath = string.Empty;
+
+    [ObservableProperty]
+    private bool _syncAutoSync;
+
+    [ObservableProperty]
+    private int _syncIntervalMinutes = 15;
+
+    [ObservableProperty]
+    private bool _syncOpenTabs = true;
+
+    [ObservableProperty]
+    private string _syncPassphrase = string.Empty;
+
+    [ObservableProperty]
+    private string _syncStatusText = string.Empty;
+
+    [ObservableProperty]
+    private string _syncMessage = string.Empty;
+
+    [ObservableProperty]
+    private bool _isSyncUnlocked;
+
+    [ObservableProperty]
+    private bool _isSyncing;
+
+    [ObservableProperty]
+    private bool _mcpEnabled = true;
+
+    [ObservableProperty]
+    private bool _mcpAllowWriteTools;
+
+    [ObservableProperty]
+    private string _mcpStatusText = string.Empty;
+
+    [ObservableProperty]
+    private string _mcpToolPolicyText = string.Empty;
+
+    [ObservableProperty]
+    private string _mcpConfigJson = string.Empty;
+
+    [ObservableProperty]
+    private string _mcpCopyMessage = string.Empty;
+
+    public bool IsSyncLocked => !IsSyncUnlocked;
+
     public string AdBlockRuleSummary =>
         $"{_adBlock.NetworkRuleCount:N0} network and {_adBlock.CosmeticRuleCount:N0} cosmetic rules";
 
@@ -294,21 +352,40 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     public event EventHandler? Cancelled;
 
+    /// <summary>Raised after a passphrase has been handed to the sync service so the view can clear it.</summary>
+    public event EventHandler? PassphraseConsumed;
+
     public SettingsViewModel(
         SettingsService settings,
         AdBlockService adBlock,
         ThemeService theme,
         AppPaths paths,
-        FileLogger log)
+        FileLogger log,
+        SyncService sync,
+        McpBridgeService mcp)
     {
         _settings = settings;
         _adBlock = adBlock;
         _themeService = theme;
         _paths = paths;
         _log = log;
+        _sync = sync;
+        _mcp = mcp;
         _draft = SettingsStore.Clone(settings.Current);
         FontOptions = new ObservableCollection<string>(theme.AvailableFonts);
         LoadFrom(_draft);
+
+        _sync.StatusChanged += OnSyncStatusChanged;
+        _mcp.StatusChanged += OnMcpStatusChanged;
+        RefreshSyncStatus();
+        RefreshMcpStatus();
+    }
+
+    /// <summary>Detaches from singleton services when the settings window closes.</summary>
+    public void Detach()
+    {
+        _sync.StatusChanged -= OnSyncStatusChanged;
+        _mcp.StatusChanged -= OnMcpStatusChanged;
     }
 
     partial void OnEngineChanged(SearchEngineKind value) => OnPropertyChanged(nameof(IsCustomEngine));
@@ -316,6 +393,10 @@ public sealed partial class SettingsViewModel : ObservableObject
     partial void OnWallpaperModeChanged(WallpaperKind value) => OnPropertyChanged(nameof(IsImageWallpaper));
 
     partial void OnWallpaperImagePathChanged(string value) => OnPropertyChanged(nameof(HasWallpaperImage));
+
+    partial void OnIsSyncingChanged(bool value) => SyncNowCommand.NotifyCanExecuteChanged();
+
+    partial void OnIsSyncUnlockedChanged(bool value) => OnPropertyChanged(nameof(IsSyncLocked));
 
     private void LoadFrom(AppSettings s)
     {
@@ -364,11 +445,36 @@ public sealed partial class SettingsViewModel : ObservableObject
         VaultClearClipboardAfterCopy = s.Vault.ClearClipboardAfterCopy;
         VaultAutoLockMinutes = MapVaultAutoLock(s.Vault.AutoLockMinutes);
 
+        SyncFolderPath = s.Sync.FolderPath ?? string.Empty;
+        SyncAutoSync = s.Sync.AutoSync;
+        SyncIntervalMinutes = MapSyncInterval(s.Sync.IntervalMinutes);
+        SyncOpenTabs = s.Sync.SyncOpenTabs;
+
+        McpEnabled = s.Mcp.Enabled;
+        McpAllowWriteTools = s.Mcp.AllowWriteTools;
+
         Shortcuts.Clear();
         foreach (var shortcut in s.Search.Shortcuts)
         {
             Shortcuts.Add(SiteShortcutRow.From(shortcut));
         }
+    }
+
+    private static int MapSyncInterval(int minutes)
+    {
+        var best = SyncIntervalValues[0];
+        var bestDelta = int.MaxValue;
+        foreach (var value in SyncIntervalValues)
+        {
+            var delta = Math.Abs(minutes - value);
+            if (delta < bestDelta)
+            {
+                bestDelta = delta;
+                best = value;
+            }
+        }
+
+        return best;
     }
 
     private static int MapVaultAutoLock(int minutes)
@@ -565,6 +671,23 @@ public sealed partial class SettingsViewModel : ObservableObject
         result.Vault.ClearClipboardAfterCopy = VaultClearClipboardAfterCopy;
         result.Vault.AutoLockMinutes = VaultAutoLockMinutes;
 
+        var syncFolder = SyncFolderPath?.Trim() ?? string.Empty;
+        if (SyncAutoSync && syncFolder.Length == 0)
+        {
+            ValidationError = "Choose a sync folder before turning on automatic sync.";
+            return;
+        }
+
+        result.Sync.FolderPath = syncFolder;
+        result.Sync.AutoSync = SyncAutoSync;
+        result.Sync.IntervalMinutes = SyncIntervalMinutes;
+        result.Sync.SyncOpenTabs = SyncOpenTabs;
+        // SyncNow persists LastSyncUtc while this dialog is open; never clobber it.
+        result.Sync.LastSyncUtc = _settings.Current.Sync.LastSyncUtc;
+
+        result.Mcp.Enabled = McpEnabled;
+        result.Mcp.AllowWriteTools = McpAllowWriteTools;
+
         var shortcuts = new List<SiteShortcut>();
         var keywords = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var row in Shortcuts)
@@ -702,6 +825,199 @@ public sealed partial class SettingsViewModel : ObservableObject
         AdBlockUpdateMessage = _adBlock.LastError.Length > 0
             ? _adBlock.LastError
             : AdBlockStateLabel;
+    }
+
+    // ----- Sync & MCP -----
+
+    private bool CanSyncNow() => !IsSyncing;
+
+    [RelayCommand]
+    private void BrowseSyncFolder()
+    {
+        var dialog = new Microsoft.Win32.OpenFolderDialog
+        {
+            Title = "Choose a sync folder",
+            Multiselect = false,
+        };
+
+        if (!string.IsNullOrWhiteSpace(SyncFolderPath) && Directory.Exists(SyncFolderPath))
+        {
+            dialog.InitialDirectory = SyncFolderPath;
+        }
+
+        if (dialog.ShowDialog() == true)
+        {
+            SyncFolderPath = dialog.FolderName;
+            SyncMessage = string.Empty;
+        }
+    }
+
+    [RelayCommand]
+    private void OpenSyncFolder()
+    {
+        var folder = SyncFolderPath?.Trim() ?? string.Empty;
+        if (folder.Length == 0)
+        {
+            SyncMessage = "Choose a sync folder first.";
+            return;
+        }
+
+        try
+        {
+            Directory.CreateDirectory(folder);
+            Process.Start(new ProcessStartInfo(folder) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            SyncMessage = "The sync folder could not be opened: " + ex.Message;
+        }
+    }
+
+    [RelayCommand]
+    private void UnlockSync()
+    {
+        SyncMessage = string.Empty;
+        var passphrase = SyncPassphrase;
+        if (string.IsNullOrWhiteSpace(passphrase))
+        {
+            SyncMessage = "Enter the sync passphrase first.";
+            return;
+        }
+
+        try
+        {
+            _sync.Unlock(passphrase);
+        }
+        catch (ArgumentException ex)
+        {
+            SyncMessage = ex.Message;
+            return;
+        }
+
+        SyncPassphrase = string.Empty;
+        PassphraseConsumed?.Invoke(this, EventArgs.Empty);
+        RefreshSyncStatus();
+    }
+
+    [RelayCommand]
+    private void LockSync()
+    {
+        _sync.Lock();
+        SyncPassphrase = string.Empty;
+        SyncMessage = string.Empty;
+        PassphraseConsumed?.Invoke(this, EventArgs.Empty);
+        RefreshSyncStatus();
+    }
+
+    [RelayCommand(CanExecute = nameof(CanSyncNow))]
+    private async Task SyncNowAsync()
+    {
+        SyncMessage = string.Empty;
+        var passphrase = SyncPassphrase;
+        if (!string.IsNullOrWhiteSpace(passphrase))
+        {
+            // Always honor a newly typed passphrase, even if the service previously believed it
+            // was unlocked with another passphrase.
+            try
+            {
+                _sync.Unlock(passphrase);
+            }
+            catch (ArgumentException ex)
+            {
+                SyncMessage = ex.Message;
+                return;
+            }
+
+            SyncPassphrase = string.Empty;
+            PassphraseConsumed?.Invoke(this, EventArgs.Empty);
+        }
+
+        if (!_sync.IsUnlocked)
+        {
+            SyncMessage = "Enter the sync passphrase and unlock first.";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(SyncFolderPath))
+        {
+            SyncMessage = "Choose a sync folder first.";
+            return;
+        }
+
+        // Persist the folder and sync options right away so a manual sync uses them even
+        // if the dialog has not been saved yet. Other sections remain untouched.
+        if (!PersistSyncSection())
+        {
+            SyncMessage = "Sync settings could not be saved.";
+            return;
+        }
+
+        var outcome = await _sync.SyncNowAsync().ConfigureAwait(true);
+        // Failures recorded in SyncService.LastMessage are already shown through SyncStatusText;
+        // only surface SyncMessage for failures that the status line does not carry.
+        SyncMessage = !outcome.Success
+            && !string.Equals(outcome.Message, _sync.LastMessage, StringComparison.Ordinal)
+                ? outcome.Message
+                : string.Empty;
+        RefreshSyncStatus();
+    }
+
+    [RelayCommand]
+    private void CopyMcpConfig()
+    {
+        McpCopyMessage = string.Empty;
+        var json = string.IsNullOrWhiteSpace(McpConfigJson) ? _mcp.BuildClientConfigJson() : McpConfigJson;
+        try
+        {
+            System.Windows.Clipboard.SetText(json);
+            McpCopyMessage = "Copied the MCP client configuration.";
+        }
+        catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or System.Runtime.InteropServices.ExternalException)
+        {
+            McpCopyMessage = "The clipboard is busy. Try copying again.";
+        }
+    }
+
+    private bool PersistSyncSection()
+    {
+        var updated = _settings.CreateWorkingCopy();
+        updated.Sync.FolderPath = SyncFolderPath?.Trim() ?? string.Empty;
+        updated.Sync.AutoSync = SyncAutoSync;
+        updated.Sync.IntervalMinutes = SyncIntervalMinutes;
+        updated.Sync.SyncOpenTabs = SyncOpenTabs;
+        return _settings.Save(updated);
+    }
+
+    private void OnSyncStatusChanged(object? sender, EventArgs e) => RunOnUiThread(RefreshSyncStatus);
+
+    private void OnMcpStatusChanged(object? sender, EventArgs e) => RunOnUiThread(RefreshMcpStatus);
+
+    private void RefreshSyncStatus()
+    {
+        SyncStatusText = _sync.StatusText;
+        IsSyncing = _sync.IsSyncing;
+        IsSyncUnlocked = _sync.IsUnlocked;
+        OnPropertyChanged(nameof(IsSyncLocked));
+        SyncNowCommand.NotifyCanExecuteChanged();
+    }
+
+    private void RefreshMcpStatus()
+    {
+        McpStatusText = _mcp.StatusText;
+        McpToolPolicyText = _mcp.ToolPolicyText;
+        McpConfigJson = _mcp.BuildClientConfigJson();
+    }
+
+    private static void RunOnUiThread(Action action)
+    {
+        var dispatcher = System.Windows.Application.Current?.Dispatcher;
+        if (dispatcher is null || dispatcher.CheckAccess())
+        {
+            action();
+            return;
+        }
+
+        _ = dispatcher.BeginInvoke(action);
     }
 
     [RelayCommand]

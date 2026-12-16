@@ -1,12 +1,423 @@
 ﻿<Window x:Class="PrismBolt.Updater.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        xmlns:local="clr-namespace:PrismBolt.Updater"
-        mc:Ignorable="d"
-        Title="MainWindow" Height="450" Width="800">
-    <Grid>
+        xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+        xmlns:icons="clr-namespace:PrismBolt.App.Icons"
+        Title="PrismBolt Updater"
+        Width="600"
+        Height="560"
+        ResizeMode="NoResize"
+        WindowStartupLocation="CenterScreen"
+        WindowStyle="None"
+        AllowsTransparency="False"
+        Background="{StaticResource WindowBackgroundBrush}"
+        FontFamily="{StaticResource UiFontFamily}"
+        Foreground="{StaticResource TextPrimaryBrush}"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
+        TextOptions.TextFormattingMode="Display">
 
-    </Grid>
+    <shell:WindowChrome.WindowChrome>
+        <shell:WindowChrome CaptionHeight="0"
+                            ResizeBorderThickness="0"
+                            GlassFrameThickness="0"
+                            CornerRadius="0"
+                            UseAeroCaptionButtons="False" />
+    </shell:WindowChrome.WindowChrome>
+
+    <Border BorderBrush="{StaticResource BorderBrush}" BorderThickness="1">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="36" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <!-- Title bar -->
+            <Grid Grid.Row="0"
+                  Background="{StaticResource TitleBarBackgroundBrush}"
+                  MouseLeftButtonDown="OnTitleBarMouseDown">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Orientation="Horizontal"
+                            VerticalAlignment="Center"
+                            Margin="14,0,0,0"
+                            IsHitTestVisible="False">
+                    <TextBlock Style="{StaticResource BrandTextStyle}"
+                               FontSize="14"
+                               Text="PrismBolt"
+                               VerticalAlignment="Center" />
+                    <Border Width="1"
+                            Height="12"
+                            Background="{StaticResource BorderStrongBrush}"
+                            Margin="10,0"
+                            VerticalAlignment="Center" />
+                    <TextBlock Text="Updater"
+                               FontSize="12"
+                               Foreground="{StaticResource TextSecondaryBrush}"
+                               VerticalAlignment="Center" />
+                </StackPanel>
+                <Button x:Name="TitleCloseButton"
+                        Grid.Column="1"
+                        Style="{StaticResource TitleBarCloseButtonStyle}"
+                        AutomationProperties.Name="Close"
+                        ToolTip="Close"
+                        Click="OnCloseClick">
+                    <TextBlock Style="{StaticResource IconTextStyle}"
+                               FontSize="14"
+                               Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                               Text="{x:Static icons:LucideIcons.Close}" />
+                </Button>
+            </Grid>
+
+            <!-- Body -->
+            <Grid Grid.Row="1" Margin="28,22,28,24">
+
+                <!-- Checking -->
+                <Grid x:Name="CheckingPanel">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <StackPanel Grid.Row="0">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Border Width="46"
+                                    Height="46"
+                                    CornerRadius="12"
+                                    Background="{StaticResource SurfaceAltBrush}"
+                                    BorderBrush="{StaticResource BorderBrush}"
+                                    BorderThickness="1">
+                                <TextBlock Style="{StaticResource IconTextStyle}"
+                                           FontSize="20"
+                                           Text="{x:Static icons:LucideIcons.RefreshCw}" />
+                            </Border>
+                            <StackPanel Grid.Column="1"
+                                        Margin="14,0,0,0"
+                                        VerticalAlignment="Center">
+                                <TextBlock Style="{StaticResource HeadingTextStyle}"
+                                           Text="Checking for updates" />
+                                <TextBlock Style="{StaticResource BodyTextStyle}"
+                                           TextWrapping="Wrap"
+                                           Margin="0,4,0,0"
+                                           Text="Looking for the latest PrismBolt release." />
+                            </StackPanel>
+                        </Grid>
+
+                        <Border Style="{StaticResource CardStyle}" Margin="0,24,0,0">
+                            <StackPanel>
+                                <TextBlock x:Name="FeedLabelText"
+                                           Style="{StaticResource LabelTextStyle}"
+                                           Text="Update feed" />
+                                <TextBlock x:Name="FeedText"
+                                           Margin="0,6,0,0"
+                                           FontSize="13"
+                                           Foreground="{StaticResource TextPrimaryBrush}"
+                                           TextWrapping="Wrap" />
+                                <Border Height="1"
+                                        Background="{StaticResource BorderBrush}"
+                                        Margin="0,16,0,16" />
+                                <TextBlock x:Name="CheckingStatusText"
+                                           Style="{StaticResource BodyTextStyle}"
+                                           Text="Contacting the update feed…" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <StackPanel Grid.Row="1"
+                                Orientation="Horizontal"
+                                HorizontalAlignment="Right"
+                                Margin="0,18,0,0">
+                        <Button Style="{StaticResource SecondaryButtonStyle}"
+                                Content="Cancel"
+                                Click="OnCloseClick" />
+                    </StackPanel>
+                </Grid>
+
+                <!-- Update available -->
+                <Grid x:Name="AvailablePanel" Visibility="Collapsed">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <StackPanel Grid.Row="0">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Border Width="46"
+                                    Height="46"
+                                    CornerRadius="12"
+                                    Background="{StaticResource SurfaceAltBrush}"
+                                    BorderBrush="{StaticResource BorderBrush}"
+                                    BorderThickness="1">
+                                <TextBlock Style="{StaticResource IconTextStyle}"
+                                           FontSize="20"
+                                           Text="{x:Static icons:LucideIcons.Sparkles}" />
+                            </Border>
+                            <StackPanel Grid.Column="1"
+                                        Margin="14,0,0,0"
+                                        VerticalAlignment="Center">
+                                <TextBlock Style="{StaticResource HeadingTextStyle}"
+                                           Text="Update available" />
+                                <TextBlock x:Name="UpdateSummaryText"
+                                           Style="{StaticResource BodyTextStyle}"
+                                           TextWrapping="Wrap"
+                                           Margin="0,4,0,0" />
+                            </StackPanel>
+                        </Grid>
+
+                        <Border Style="{StaticResource CardStyle}"
+                                Margin="0,20,0,0"
+                                Padding="18,16">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource SubheadingTextStyle}"
+                                           Text="What's new" />
+                                <ScrollViewer VerticalScrollBarVisibility="Auto"
+                                              HorizontalScrollBarVisibility="Disabled"
+                                              MaxHeight="150"
+                                              Margin="0,10,0,0"
+                                              Focusable="False">
+                                    <TextBlock x:Name="ReleaseNotesText"
+                                               Style="{StaticResource BodyTextStyle}"
+                                               TextWrapping="Wrap" />
+                                </ScrollViewer>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource CardStyle}"
+                                Margin="0,12,0,0"
+                                Padding="16,12">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource LabelTextStyle}"
+                                               Text="Installer" />
+                                    <TextBlock x:Name="AssetNameText"
+                                               Margin="0,5,0,0"
+                                               FontSize="13"
+                                               Foreground="{StaticResource TextPrimaryBrush}"
+                                               TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                                <TextBlock x:Name="AssetMetaText"
+                                           Grid.Column="1"
+                                           Style="{StaticResource HintTextStyle}"
+                                           Margin="12,0,0,0"
+                                           VerticalAlignment="Bottom" />
+                            </Grid>
+                        </Border>
+                    </StackPanel>
+
+                    <StackPanel Grid.Row="1"
+                                Orientation="Horizontal"
+                                HorizontalAlignment="Right"
+                                Margin="0,18,0,0">
+                        <Button Style="{StaticResource SecondaryButtonStyle}"
+                                Content="Later"
+                                Margin="0,0,10,0"
+                                Click="OnCloseClick" />
+                        <Button Style="{StaticResource PrimaryButtonStyle}"
+                                Content="Update now"
+                                MinWidth="112"
+                                Click="OnUpdateNowClick" />
+                    </StackPanel>
+                </Grid>
+
+                <!-- Up to date -->
+                <Grid x:Name="CurrentPanel" Visibility="Collapsed">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <StackPanel Grid.Row="0">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Border Width="46"
+                                    Height="46"
+                                    CornerRadius="12"
+                                    Background="{StaticResource SuccessSurfaceBrush}">
+                                <TextBlock Style="{StaticResource IconTextStyle}"
+                                           FontSize="20"
+                                           Foreground="{StaticResource SuccessBrush}"
+                                           Text="{x:Static icons:LucideIcons.CircleCheck}" />
+                            </Border>
+                            <StackPanel Grid.Column="1"
+                                        Margin="14,0,0,0"
+                                        VerticalAlignment="Center">
+                                <TextBlock Style="{StaticResource HeadingTextStyle}"
+                                           Text="You're up to date" />
+                                <TextBlock x:Name="CurrentSummaryText"
+                                           Style="{StaticResource BodyTextStyle}"
+                                           TextWrapping="Wrap"
+                                           Margin="0,4,0,0" />
+                            </StackPanel>
+                        </Grid>
+
+                        <Border Style="{StaticResource CardStyle}" Margin="0,24,0,0">
+                            <StackPanel>
+                                <TextBlock x:Name="CurrentDetailText"
+                                           Style="{StaticResource BodyTextStyle}"
+                                           TextWrapping="Wrap" />
+                                <TextBlock x:Name="CurrentFeedText"
+                                           Style="{StaticResource HintTextStyle}"
+                                           TextWrapping="Wrap"
+                                           Margin="0,8,0,0" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <StackPanel Grid.Row="1"
+                                Orientation="Horizontal"
+                                HorizontalAlignment="Right"
+                                Margin="0,18,0,0">
+                        <Button Style="{StaticResource SecondaryButtonStyle}"
+                                Content="Close"
+                                Margin="0,0,10,0"
+                                Click="OnCloseClick" />
+                        <Button Style="{StaticResource PrimaryButtonStyle}"
+                                Content="Open PrismBolt"
+                                MinWidth="126"
+                                Click="OnOpenAppClick" />
+                    </StackPanel>
+                </Grid>
+
+                <!-- Download / install progress -->
+                <Grid x:Name="ProgressPanel" Visibility="Collapsed">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <StackPanel Grid.Row="0">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Border Width="46"
+                                    Height="46"
+                                    CornerRadius="12"
+                                    Background="{StaticResource SurfaceAltBrush}"
+                                    BorderBrush="{StaticResource BorderBrush}"
+                                    BorderThickness="1">
+                                <TextBlock x:Name="ProgressIcon"
+                                           Style="{StaticResource IconTextStyle}"
+                                           FontSize="20"
+                                           Text="{x:Static icons:LucideIcons.Download}" />
+                            </Border>
+                            <StackPanel Grid.Column="1"
+                                        Margin="14,0,0,0"
+                                        VerticalAlignment="Center">
+                                <TextBlock x:Name="ProgressTitleText"
+                                           Style="{StaticResource HeadingTextStyle}"
+                                           Text="Updating PrismBolt" />
+                                <TextBlock x:Name="ProgressSubtitleText"
+                                           Style="{StaticResource BodyTextStyle}"
+                                           TextWrapping="Wrap"
+                                           Margin="0,4,0,0" />
+                            </StackPanel>
+                        </Grid>
+
+                        <Border Style="{StaticResource CardStyle}" Margin="0,24,0,0">
+                            <StackPanel>
+                                <TextBlock x:Name="ProgressStatusText"
+                                           Style="{StaticResource SubheadingTextStyle}"
+                                           Text="Preparing update…" />
+                                <ProgressBar x:Name="ProgressBar"
+                                             Style="{StaticResource SolidProgressBarStyle}"
+                                             AutomationProperties.Name="Update progress"
+                                             Minimum="0"
+                                             Maximum="100"
+                                             Value="0"
+                                             Margin="0,16,0,0" />
+                                <TextBlock x:Name="ProgressDetailText"
+                                           Style="{StaticResource HintTextStyle}"
+                                           Margin="0,10,0,0"
+                                           Text="0%" />
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock x:Name="ProgressFootnote"
+                                   Style="{StaticResource HintTextStyle}"
+                                   TextWrapping="Wrap"
+                                   Margin="0,14,0,0"
+                                   Text="Keep this window open while the update installs. Your profiles, history, and settings are kept." />
+                    </StackPanel>
+
+                    <StackPanel Grid.Row="1"
+                                Orientation="Horizontal"
+                                HorizontalAlignment="Right"
+                                Margin="0,18,0,0">
+                        <Button x:Name="ProgressCancelButton"
+                                Style="{StaticResource SecondaryButtonStyle}"
+                                Content="Cancel"
+                                Click="OnCancelOperationClick" />
+                    </StackPanel>
+                </Grid>
+
+                <!-- Result -->
+                <Grid x:Name="ResultPanel" Visibility="Collapsed">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <StackPanel Grid.Row="0">
+                        <Border x:Name="ResultIconBorder"
+                                Width="54"
+                                Height="54"
+                                CornerRadius="14"
+                                HorizontalAlignment="Left"
+                                Background="{StaticResource SuccessSurfaceBrush}">
+                            <TextBlock x:Name="ResultIcon"
+                                       Style="{StaticResource IconTextStyle}"
+                                       FontSize="25"
+                                       Foreground="{StaticResource SuccessBrush}"
+                                       Text="{x:Static icons:LucideIcons.CircleCheck}" />
+                        </Border>
+                        <TextBlock x:Name="ResultTitle"
+                                   Style="{StaticResource HeadingTextStyle}"
+                                   Margin="0,20,0,0"
+                                   Text="PrismBolt is up to date" />
+                        <TextBlock x:Name="ResultMessage"
+                                   Style="{StaticResource BodyTextStyle}"
+                                   FontSize="13.5"
+                                   TextWrapping="Wrap"
+                                   Margin="0,10,0,0" />
+                    </StackPanel>
+
+                    <StackPanel Grid.Row="1"
+                                Orientation="Horizontal"
+                                HorizontalAlignment="Right"
+                                Margin="0,18,0,0">
+                        <Button x:Name="ResultRetryButton"
+                                Style="{StaticResource SecondaryButtonStyle}"
+                                Content="Try again"
+                                Margin="0,0,10,0"
+                                Visibility="Collapsed"
+                                Click="OnRetryClick" />
+                        <Button x:Name="ResultFinishButton"
+                                Style="{StaticResource PrimaryButtonStyle}"
+                                Content="Finish"
+                                MinWidth="104"
+                                Click="OnCloseClick" />
+                    </StackPanel>
+                </Grid>
+            </Grid>
+        </Grid>
+    </Border>
 </Window>

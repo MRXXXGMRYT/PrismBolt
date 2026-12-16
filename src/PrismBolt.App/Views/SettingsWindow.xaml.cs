@@ -25,9 +25,26 @@ public partial class SettingsWindow : Window
 
         _vm.Saved += OnSaved;
         _vm.Cancelled += OnCancelled;
+        _vm.PassphraseConsumed += OnPassphraseConsumed;
 
         SourceInitialized += OnSourceInitialized;
         Closed += OnClosed;
+    }
+
+    private void OnSyncPassphraseChanged(object sender, RoutedEventArgs e)
+    {
+        if (sender is System.Windows.Controls.PasswordBox box)
+        {
+            _vm.SyncPassphrase = box.Password;
+        }
+    }
+
+    private void OnPassphraseConsumed(object? sender, EventArgs e)
+    {
+        if (SyncPassphraseBox.Password.Length > 0)
+        {
+            SyncPassphraseBox.Clear();
+        }
     }
 
     private void OnSourceInitialized(object? sender, EventArgs e)
@@ -101,5 +118,7 @@ public partial class SettingsWindow : Window
     {
         _vm.Saved -= OnSaved;
         _vm.Cancelled -= OnCancelled;
+        _vm.PassphraseConsumed -= OnPassphraseConsumed;
+        _vm.Detach();
     }
 }

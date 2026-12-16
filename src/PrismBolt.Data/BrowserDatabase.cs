@@ -215,6 +215,15 @@ public sealed class BrowserDatabase
         new(3, """
             ALTER TABLE site_settings ADD COLUMN ad_block_enabled INTEGER NOT NULL DEFAULT 1;
             """),
+        new(4, """
+            ALTER TABLE pinned_items ADD COLUMN sync_id TEXT;
+            UPDATE pinned_items SET sync_id = lower(hex(randomblob(8))) WHERE sync_id IS NULL;
+            CREATE UNIQUE INDEX ux_pinned_items_sync ON pinned_items (sync_id);
+
+            ALTER TABLE bookmarks ADD COLUMN sync_id TEXT;
+            UPDATE bookmarks SET sync_id = lower(hex(randomblob(8))) WHERE sync_id IS NULL;
+            CREATE UNIQUE INDEX ux_bookmarks_sync ON bookmarks (sync_id);
+            """),
     ];
 
     private sealed record Migration(int Version, string Sql);

@@ -1039,6 +1039,306 @@
             </TabItem>
 
             <TabItem Style="{StaticResource SettingsTabItemStyle}"
+                     AutomationProperties.Name="Sync">
+                <TabItem.Header>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource IconTextStyle}"
+                                   FontSize="15"
+                                   Text="{x:Static icons:LucideIcons.RefreshCw}"
+                                   Margin="0,0,10,0"
+                                   Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=TabItem}}" />
+                        <TextBlock Text="Sync"
+                                   VerticalAlignment="Center"
+                                   Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=TabItem}}" />
+                    </StackPanel>
+                </TabItem.Header>
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="0,0,16,24">
+                        <TextBlock Text="Sync" Style="{StaticResource HeadingTextStyle}" FontSize="24" />
+                        <TextBlock Text="Passphrase-encrypted folder sync for spaces, pins, bookmarks, open tabs, and settings."
+                                   Style="{StaticResource CaptionTextStyle}"
+                                   TextWrapping="Wrap"
+                                   Margin="0,4,0,20" />
+
+                        <Border Style="{StaticResource SettingsCardStyle}">
+                            <StackPanel>
+                                <TextBlock Text="Sync folder" Style="{StaticResource SubheadingTextStyle}" />
+                                <TextBlock Text="Pick a folder your devices share, such as Google Drive for desktop, Dropbox, or any local folder. Only encrypted bundles are written there."
+                                           Style="{StaticResource SettingsHintStyle}"
+                                           TextWrapping="Wrap" />
+                                <Grid Margin="0,12,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox Style="{StaticResource SettingsTextBoxStyle}"
+                                             AutomationProperties.Name="Sync folder"
+                                             Text="{Binding SyncFolderPath, UpdateSourceTrigger=PropertyChanged}" />
+                                    <Button Grid.Column="1"
+                                            Style="{StaticResource SecondaryButtonStyle}"
+                                            AutomationProperties.Name="Browse sync folder"
+                                            Content="Browse…"
+                                            Height="36"
+                                            Margin="8,0,0,0"
+                                            Command="{Binding BrowseSyncFolderCommand}" />
+                                    <Button Grid.Column="2"
+                                            Style="{StaticResource GhostButtonStyle}"
+                                            AutomationProperties.Name="Open sync folder"
+                                            Content="Open"
+                                            Height="36"
+                                            Margin="8,0,0,0"
+                                            Command="{Binding OpenSyncFolderCommand}" />
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource SettingsCardStyle}" Margin="0,14,0,0">
+                            <StackPanel>
+                                <TextBlock Text="Passphrase" Style="{StaticResource SubheadingTextStyle}" />
+                                <TextBlock Text="Bundles are encrypted with AES-256-GCM using a key derived from your passphrase (PBKDF2-SHA256). The passphrase stays in memory only and is never written to disk."
+                                           Style="{StaticResource SettingsHintStyle}"
+                                           TextWrapping="Wrap" />
+                                <TextBlock Text="Passphrase" Style="{StaticResource SettingsLabelStyle}" Margin="0,12,0,0" />
+                                <Grid Margin="0,6,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <PasswordBox x:Name="SyncPassphraseBox"
+                                                 Style="{StaticResource SettingsPasswordBoxStyle}"
+                                                 AutomationProperties.Name="Sync passphrase"
+                                                 PasswordChanged="OnSyncPassphraseChanged" />
+                                    <Button Grid.Column="1"
+                                            Style="{StaticResource SecondaryButtonStyle}"
+                                            AutomationProperties.Name="Unlock sync"
+                                            Content="Unlock"
+                                            Height="36"
+                                            Margin="8,0,0,0"
+                                            IsEnabled="{Binding IsSyncLocked}"
+                                            Command="{Binding UnlockSyncCommand}" />
+                                    <Button Grid.Column="2"
+                                            Style="{StaticResource GhostButtonStyle}"
+                                            AutomationProperties.Name="Lock sync"
+                                            Content="Lock"
+                                            Height="36"
+                                            Margin="8,0,0,0"
+                                            IsEnabled="{Binding IsSyncUnlocked}"
+                                            Command="{Binding LockSyncCommand}" />
+                                </Grid>
+                                <TextBlock Text="{Binding SyncStatusText}"
+                                           Style="{StaticResource SettingsHintStyle}"
+                                           TextWrapping="Wrap"
+                                           Margin="0,12,0,0" />
+                                <TextBlock Text="{Binding SyncMessage}"
+                                           Foreground="{DynamicResource DangerBrush}"
+                                           FontSize="12"
+                                           TextWrapping="Wrap"
+                                           Margin="0,8,0,0"
+                                           Visibility="{Binding SyncMessage, Converter={StaticResource EmptyStringToVisibilityConverter}}" />
+                                <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                                    <Button Style="{StaticResource PrimaryButtonStyle}"
+                                            AutomationProperties.Name="Sync now"
+                                            Content="Sync now"
+                                            Height="34"
+                                            Command="{Binding SyncNowCommand}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource SettingsCardStyle}" Margin="0,14,0,0">
+                            <StackPanel>
+                                <TextBlock Text="What syncs" Style="{StaticResource SubheadingTextStyle}" />
+                                <TextBlock Text="Spaces, pins, bookmarks, open tabs, and settings. Device-specific Sync and MCP sections stay on each device."
+                                           Style="{StaticResource SettingsHintStyle}"
+                                           TextWrapping="Wrap" />
+
+                                <Grid Margin="0,14,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="Automatic sync" Style="{StaticResource SettingsLabelStyle}" />
+                                        <TextBlock Text="Runs on the interval below while this browser is open and unlocked."
+                                                   Style="{StaticResource SettingsHintStyle}"
+                                                   TextWrapping="Wrap" />
+                                    </StackPanel>
+                                    <ToggleButton Grid.Column="1"
+                                                  AutomationProperties.Name="Automatic sync"
+                                                  Style="{StaticResource ToggleSwitchStyle}"
+                                                  IsChecked="{Binding SyncAutoSync, Mode=TwoWay}"
+                                                  VerticalAlignment="Center" />
+                                </Grid>
+
+                                <Border Style="{StaticResource DividerStyle}" />
+
+                                <TextBlock Text="Sync interval" Style="{StaticResource SettingsLabelStyle}" />
+                                <ComboBox Margin="0,8,0,0"
+                                          Width="210"
+                                          HorizontalAlignment="Left"
+                                          AutomationProperties.Name="Sync interval"
+                                          Style="{StaticResource SettingsComboBoxStyle}"
+                                          IsEnabled="{Binding SyncAutoSync}"
+                                          ItemsSource="{Binding SyncIntervalOptions}"
+                                          DisplayMemberPath="Label"
+                                          SelectedValuePath="Value"
+                                          SelectedValue="{Binding SyncIntervalMinutes, Mode=TwoWay}" />
+
+                                <Border Style="{StaticResource DividerStyle}" />
+
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="Sync open tabs" Style="{StaticResource SettingsLabelStyle}" />
+                                        <TextBlock Text="Snapshots up to 25 open http(s) tabs. Private tabs and internal pages are never synced."
+                                                   Style="{StaticResource SettingsHintStyle}"
+                                                   TextWrapping="Wrap" />
+                                    </StackPanel>
+                                    <ToggleButton Grid.Column="1"
+                                                  AutomationProperties.Name="Sync open tabs"
+                                                  Style="{StaticResource ToggleSwitchStyle}"
+                                                  IsChecked="{Binding SyncOpenTabs, Mode=TwoWay}"
+                                                  VerticalAlignment="Center" />
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource SettingsCardStyle}" Margin="0,14,0,0">
+                            <StackPanel>
+                                <TextBlock Text="Google Drive API" Style="{StaticResource SubheadingTextStyle}" />
+                                <TextBlock Text="Not wired. Direct Google Drive sign-in is not available in this build. To sync through Google Drive, install Google Drive for desktop and choose its local sync folder above — folder sync writes only the encrypted bundle there."
+                                           Style="{StaticResource SettingsHintStyle}"
+                                           TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <TabItem Style="{StaticResource SettingsTabItemStyle}"
+                     AutomationProperties.Name="MCP">
+                <TabItem.Header>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource IconTextStyle}"
+                                   FontSize="15"
+                                   Text="{x:Static icons:LucideIcons.MessagesSquare}"
+                                   Margin="0,0,10,0"
+                                   Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=TabItem}}" />
+                        <TextBlock Text="MCP"
+                                   VerticalAlignment="Center"
+                                   Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=TabItem}}" />
+                    </StackPanel>
+                </TabItem.Header>
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="0,0,16,24">
+                        <TextBlock Text="MCP" Style="{StaticResource HeadingTextStyle}" FontSize="24" />
+                        <TextBlock Text="Local bridge for MCP clients such as Claude Desktop. PrismBolt.Mcp.exe speaks stdio and forwards tool calls to this running browser over a per-user named pipe."
+                                   Style="{StaticResource CaptionTextStyle}"
+                                   TextWrapping="Wrap"
+                                   Margin="0,4,0,20" />
+
+                        <Border Style="{StaticResource SettingsCardStyle}">
+                            <StackPanel>
+                                <TextBlock Text="MCP bridge" Style="{StaticResource SubheadingTextStyle}" />
+                                <TextBlock Text="No network listener or port is opened. The pipe is restricted to the current Windows user and requires a per-run token. Changes apply when you save settings."
+                                           Style="{StaticResource SettingsHintStyle}"
+                                           TextWrapping="Wrap" />
+
+                                <Grid Margin="0,14,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="Enable MCP bridge" Style="{StaticResource SettingsLabelStyle}" />
+                                        <TextBlock Text="Starts the local named-pipe listener while PrismBolt is running."
+                                                   Style="{StaticResource SettingsHintStyle}" />
+                                    </StackPanel>
+                                    <ToggleButton Grid.Column="1"
+                                                  AutomationProperties.Name="Enable MCP bridge"
+                                                  Style="{StaticResource ToggleSwitchStyle}"
+                                                  IsChecked="{Binding McpEnabled, Mode=TwoWay}"
+                                                  VerticalAlignment="Center" />
+                                </Grid>
+
+                                <Border Style="{StaticResource DividerStyle}" />
+
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="Allow write tools" Style="{StaticResource SettingsLabelStyle}" />
+                                        <TextBlock Text="{Binding McpToolPolicyText}"
+                                                   Style="{StaticResource SettingsHintStyle}"
+                                                   TextWrapping="Wrap" />
+                                    </StackPanel>
+                                    <ToggleButton Grid.Column="1"
+                                                  AutomationProperties.Name="Allow MCP write tools"
+                                                  Style="{StaticResource ToggleSwitchStyle}"
+                                                  IsChecked="{Binding McpAllowWriteTools, Mode=TwoWay}"
+                                                  VerticalAlignment="Center" />
+                                </Grid>
+
+                                <TextBlock Text="{Binding McpStatusText}"
+                                           Style="{StaticResource SettingsHintStyle}"
+                                           TextWrapping="Wrap"
+                                           Margin="0,12,0,0" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource SettingsCardStyle}" Margin="0,14,0,0">
+                            <StackPanel>
+                                <TextBlock Text="Client configuration" Style="{StaticResource SubheadingTextStyle}" />
+                                <TextBlock Text="Add this snippet to your MCP client configuration so it launches PrismBolt.Mcp.exe with the same data folder. The helper never opens your database or vault directly."
+                                           Style="{StaticResource SettingsHintStyle}"
+                                           TextWrapping="Wrap" />
+                                <TextBox Margin="0,12,0,0"
+                                         Style="{StaticResource SettingsTextBoxStyle}"
+                                         AutomationProperties.Name="MCP client configuration"
+                                         Height="130"
+                                         Padding="10,8"
+                                         VerticalContentAlignment="Top"
+                                         VerticalScrollBarVisibility="Auto"
+                                         FontFamily="Consolas"
+                                         FontSize="12"
+                                         AcceptsReturn="True"
+                                         TextWrapping="Wrap"
+                                         IsReadOnly="True"
+                                         Text="{Binding McpConfigJson, Mode=OneWay}" />
+                                <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                    <Button Style="{StaticResource SecondaryButtonStyle}"
+                                            AutomationProperties.Name="Copy MCP configuration"
+                                            Content="Copy configuration"
+                                            Height="34"
+                                            Command="{Binding CopyMcpConfigCommand}" />
+                                    <TextBlock Text="{Binding McpCopyMessage}"
+                                               Style="{StaticResource SettingsHintStyle}"
+                                               VerticalAlignment="Center"
+                                               Margin="10,0,0,0" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource SettingsCardStyle}" Margin="0,14,0,0">
+                            <StackPanel>
+                                <TextBlock Text="Tools" Style="{StaticResource SubheadingTextStyle}" />
+                                <TextBlock Text="Read-only by default: browser_get_tabs, browser_get_active_tab, browser_get_spaces, browser_get_bookmarks, browser_get_pins, browser_search_history, browser_get_downloads, and browser_get_page_text. Write tools — browser_open_tab, browser_navigate, browser_activate_tab, browser_close_tab, and browser_add_bookmark — are hidden and blocked until enabled. Full reference: docs/MCP.md."
+                                           Style="{StaticResource SettingsHintStyle}"
+                                           TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <TabItem Style="{StaticResource SettingsTabItemStyle}"
                      AutomationProperties.Name="About">
                 <TabItem.Header>
                     <StackPanel Orientation="Horizontal">

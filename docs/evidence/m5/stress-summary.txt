@@ -1,0 +1,11 @@
+﻿M5 parallel test stress runs (post-build Debug/Release test assemblies)
+Each log line: Passed! - Failed: 0, Passed: 407, Skipped: 0, Total: 407
+
+round1-*: runs=4 passed=4 failed=0
+round2-*: runs=4 passed=4 failed=0
+round3-*: runs=4 passed=4 failed=0
+stress-*: runs=24 passed=24 failed=0
+mixed-*: runs=20 passed=20 failed=0
+heavy-*: runs=24 passed=24 failed=0
+
+Earlier single 4-way Debug run concurrent with the Release test run: 406/407, failing test name and log not captured; not reproduced in the 80 logged runs.

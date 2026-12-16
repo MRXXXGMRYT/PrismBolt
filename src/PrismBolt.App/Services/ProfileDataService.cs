@@ -26,6 +26,7 @@ public sealed class ProfileDataService : IDisposable
     public BookmarkRepository Bookmarks { get; private set; } = null!;
     public DownloadRepository Downloads { get; private set; } = null!;
     public SiteSettingsRepository SiteSettings { get; private set; } = null!;
+    public SyncSnapshotRepository Sync { get; private set; } = null!;
 
     public event EventHandler? ProfileSwitched;
     public event EventHandler? DataImported;
@@ -98,6 +99,7 @@ public sealed class ProfileDataService : IDisposable
         Bookmarks = new BookmarkRepository(Database);
         Downloads = new DownloadRepository(Database);
         SiteSettings = new SiteSettingsRepository(Database);
+        Sync = new SyncSnapshotRepository(Database);
         _log.Info($"Loaded profile data for '{profileId}'");
     }
 

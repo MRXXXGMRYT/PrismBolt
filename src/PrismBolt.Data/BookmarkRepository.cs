@@ -157,8 +157,8 @@ public sealed class BookmarkRepository
         {
             insert.Transaction = transaction;
             insert.CommandText = """
-                INSERT INTO bookmarks (parent_id, kind, title, url, position, created_at, updated_at)
-                VALUES ($parent, $kind, $title, $url, $position, $createdAt, $updatedAt);
+                INSERT INTO bookmarks (parent_id, kind, title, url, position, created_at, updated_at, sync_id)
+                VALUES ($parent, $kind, $title, $url, $position, $createdAt, $updatedAt, $syncId);
                 SELECT last_insert_rowid();
                 """;
             insert.Parameters.AddWithValue("$parent", (object?)parentId ?? DBNull.Value);
@@ -168,6 +168,7 @@ public sealed class BookmarkRepository
             insert.Parameters.AddWithValue("$position", position);
             insert.Parameters.AddWithValue("$createdAt", now.ToUnixTimeMilliseconds());
             insert.Parameters.AddWithValue("$updatedAt", now.ToUnixTimeMilliseconds());
+            insert.Parameters.AddWithValue("$syncId", Guid.NewGuid().ToString("N"));
             node.Id = Convert.ToInt64(await insert.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false));
         }
 
@@ -301,8 +302,8 @@ public sealed class BookmarkRepository
         await using var insert = connection.CreateCommand();
         insert.Transaction = transaction;
         insert.CommandText = """
-            INSERT INTO bookmarks (parent_id, kind, title, url, position, created_at, updated_at)
-            VALUES ($parent, $kind, $title, $url, $position, $createdAt, $updatedAt);
+            INSERT INTO bookmarks (parent_id, kind, title, url, position, created_at, updated_at, sync_id)
+            VALUES ($parent, $kind, $title, $url, $position, $createdAt, $updatedAt, $syncId);
             SELECT last_insert_rowid();
             """;
         insert.Parameters.AddWithValue("$parent", (object?)parentId ?? DBNull.Value);
@@ -312,6 +313,7 @@ public sealed class BookmarkRepository
         insert.Parameters.AddWithValue("$position", position);
         insert.Parameters.AddWithValue("$createdAt", now);
         insert.Parameters.AddWithValue("$updatedAt", now);
+        insert.Parameters.AddWithValue("$syncId", Guid.NewGuid().ToString("N"));
         return Convert.ToInt64(await insert.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false));
     }
 

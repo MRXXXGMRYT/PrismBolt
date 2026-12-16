@@ -1,6 +1,6 @@
 # PrismBolt v1.0.0 — Build Plan
 
-Status: **In progress - Milestone 3 complete, Milestone 4 current**
+Status: **Milestone 5 complete - release candidate rebuilt and verified; user manual checklist pending**
 Repository: `https://github.com/MRXXXGMRYT/PrismBolt` (private)
 Target: Windows 11, `net10.0-windows`, WPF, WebView2
 
@@ -57,12 +57,17 @@ profiles.json                      Profile registry + active profile id
 profiles/<profileId>/settings.json App settings
 profiles/<profileId>/browser.db    History, bookmarks, spaces, tabs, closed tabs, site rules...
 profiles/<profileId>/vault.db      SQLCipher vault (credentials only)
+profiles/<profileId>/sync-state.json Local sync state (last synced IDs, tabs snapshot keys)
+mcp.json                           MCP bridge pipe name + per-run token (present only while running)
+updater.json                       Optional updater feed URL/token configuration
+sync-device.json                   Stable sync device id/name for this data folder
 webview2/<profileId>/              WebView2 user data folder (cookies, cache, storage)
 webview2/private/<profileId>/      Ephemeral private environment, cleared on last private tab close
 fonts/                             User-uploaded custom fonts
 favicons/                          Cached favicons (never uploaded)
 logs/                              Local diagnostics only; no telemetry
 ```
+The user-chosen sync folder holds `prismbolt-sync.bundle` (encrypted AES-256-GCM envelope) plus a `.bak` backup.
 
 **WebView2 isolation**
 - Each normal profile has its own `CoreWebView2Environment` and user data folder.
@@ -112,14 +117,14 @@ logs/                              Local diagnostics only; no telemetry
 - Custom font upload and full home/theme/accent/layout customization.
 - Encrypted SQLCipher vault + DPAPI + Windows Hello; password CRUD; Google Password CSV import; user-gesture fill with optional Hello; save-login prompt. No passkey UI.
 
-### M4 — Sync, MCP, Packaging & Updater
+### M4 — Sync, MCP, Packaging & Updater (complete — see `docs/M4_VERIFICATION.md`)
 - Passphrase-encrypted folder sync for tabs, pins, spaces, bookmarks, settings; Google Drive provider stub with clear "not wired" state.
 - Isolated MCP server: stdio, named pipe bridge, token/ACL, read-only default, opt-in writes; tool documentation.
 - Custom WPF installer (`installer.exe`): per-user install, shortcuts, uninstall, browser candidate + protocol registration, file associations as appropriate.
 - Updater (`PrismBoltUpdater.exe`): version check against configurable GitHub Releases feed, progress bar download/install, launch app when current.
 - Release build script, payload manifest with SHA-256, CI artifacts.
 
-### M5 — Full Test Pass, Bug Logs & RC
+### M5 — Full Test Pass, Bug Logs & RC (complete — see `docs/TESTREPORT.md`)
 - Run complete automated suite, WebView2 smoke tests, and manual checklist (user performs Windows Hello checks).
 - Write `docs/TESTREPORT.md` and one `LOG<num>.md` per issue with reproduction, expected vs actual, and context.
 - **Stop and ask permission before fixing any reported issue.** Fix only approved issues, then retest.
