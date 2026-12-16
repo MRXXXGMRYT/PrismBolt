@@ -110,7 +110,7 @@ public partial class TabHost : UserControl
     {
         switch (e.PropertyName)
         {
-            case nameof(TabViewModel.IsActive):
+            case nameof(TabViewModel.IsVisibleInPane):
             case nameof(TabViewModel.IsHomeVisible):
             case nameof(TabViewModel.HasError):
                 UpdateWebViewVisibility();
@@ -127,7 +127,33 @@ public partial class TabHost : UserControl
 
         // WebView2 is an HWND host, so WPF overlays cannot sit above it. Hide the
         // browser surface whenever the home surface or an error surface must show.
-        var shouldShow = _tab.IsActive && !_tab.IsHomeVisible && !_tab.HasError;
+        var shouldShow = _tab.IsVisibleInPane && !_tab.IsHomeVisible && !_tab.HasError;
         _session.View.Visibility = shouldShow ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    // Target this host's own tab rather than the active tab: in split view a failed
+    // background pane must still retry or go home independently (see LOG8).
+    private void OnRetryClick(object sender, RoutedEventArgs e)
+    {
+        if (_tab?.Session is { } session)
+        {
+            _ = session.RetryAsync();
+        }
+        else
+        {
+            _tab?.Owner.ReloadCommand.Execute(null);
+        }
+    }
+
+    private void OnHomeClick(object sender, RoutedEventArgs e)
+    {
+        if (_tab?.Session is { } session)
+        {
+            session.GoHome();
+        }
+        else
+        {
+            _tab?.Owner.NavigateHomeCommand.Execute(null);
+        }
     }
 }

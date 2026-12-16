@@ -40,7 +40,10 @@ public sealed class AppPaths
     public string BrowserDatabaseFile(string profileId) => Path.Combine(ProfileDirectory(profileId), "browser.db");
     public string VaultDatabaseFile(string profileId) => Path.Combine(ProfileDirectory(profileId), "vault.db");
     public string WebViewDataFolder(string profileId) => Path.Combine(WebViewRoot, Sanitize(profileId));
-    public string PrivateWebViewDataFolder(string profileId) => Path.Combine(WebViewRoot, "private", Sanitize(profileId));
+    public string PrivateWebViewRoot => Path.Combine(WebViewRoot, "private");
+    public string PrivateWebViewProfileFolder(string profileId) => Path.Combine(PrivateWebViewRoot, Sanitize(profileId));
+    public string PrivateWebViewDataFolder(string profileId, string? sessionKey = null) =>
+        Path.Combine(PrivateWebViewProfileFolder(profileId), Sanitize(sessionKey ?? "shared"));
 
     public void EnsureCreated()
     {

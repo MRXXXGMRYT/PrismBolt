@@ -1,66 +1,42 @@
 using System.IO;
-using System.Text.Json;
-using System.Text.Json.Serialization;
 using PrismBolt.Core.Models;
 using PrismBolt.Core.Services;
 
 namespace PrismBolt.App.Services;
 
 /// <summary>
-/// Maintains the profile registry (profiles.json). Milestone 1 uses the default profile;
-/// the registry shape is already multi-profile for Milestone 2.
+/// App-layer profile operations on top of the pure Core registry: persistence, logging,
+/// and cleanup of per-profile directories when a profile is deleted.
 /// </summary>
 public sealed class ProfileService
 {
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        WriteIndented = true,
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        ReadCommentHandling = JsonCommentHandling.Skip,
-        AllowTrailingCommas = true,
-        Converters = { new JsonStringEnumConverter() },
-    };
-
     private readonly AppPaths _paths;
     private readonly FileLogger _log;
+    private readonly ProfileRegistry _registry;
 
-    public ProfilesFile Registry { get; private set; } = new();
+    public ProfileRegistry Registry => _registry;
 
     public ProfileService(AppPaths paths, FileLogger log)
     {
         _paths = paths;
         _log = log;
         _paths.EnsureCreated();
-        Load();
+        _registry = new ProfileRegistry(_paths.ProfilesFile);
+        Save();
+        Directory.CreateDirectory(_paths.ProfileDirectory(ActiveProfileId));
     }
 
-    public ProfileInfo ActiveProfile
-    {
-        get
-        {
-            var id = Registry.ActiveProfileId;
-            var profile = Registry.Profiles.FirstOrDefault(p => string.Equals(p.Id, id, StringComparison.OrdinalIgnoreCase));
-            if (profile is null)
-            {
-                profile = Registry.Profiles.FirstOrDefault() ?? CreateDefaultProfile();
-                Registry.ActiveProfileId = profile.Id;
-            }
+    public ProfileInfo ActiveProfile => _registry.ActiveProfile;
 
-            return profile;
-        }
-    }
+    public string ActiveProfileId => _registry.ActiveProfileId;
 
-    public string ActiveProfileId => ActiveProfile.Id;
+    public IReadOnlyList<ProfileInfo> Profiles => _registry.Profiles;
 
     public void Save()
     {
         try
         {
-            Directory.CreateDirectory(_paths.DataRoot);
-            var json = JsonSerializer.Serialize(Registry, JsonOptions);
-            var temp = _paths.ProfilesFile + ".tmp";
-            File.WriteAllText(temp, json);
-            File.Move(temp, _paths.ProfilesFile, overwrite: true);
+            _registry.Save();
         }
         catch (Exception ex)
         {
@@ -68,46 +44,91 @@ public sealed class ProfileService
         }
     }
 
-    private void Load()
+    public ProfileInfo Create(string name, string? color = null)
+    {
+        var profile = _registry.Create(name, color);
+        Save();
+        EnsureDirectories(profile.Id);
+        _log.Info($"Profile created: {profile.Id} ({profile.Name})");
+        return profile;
+    }
+
+    public bool Rename(string id, string name, string? color = null)
     {
         try
         {
-            if (File.Exists(_paths.ProfilesFile))
+            if (!_registry.Rename(id, name, color))
             {
-                var json = File.ReadAllText(_paths.ProfilesFile);
-                var registry = JsonSerializer.Deserialize<ProfilesFile>(json, JsonOptions);
-                if (registry is not null)
-                {
-                    Registry = registry;
-                }
+                return false;
             }
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
-        {
-            _log.Exception("Failed to read profiles registry; using defaults", ex);
-            Registry = new ProfilesFile();
-        }
 
-        Registry.Profiles ??= new List<ProfileInfo>();
-        if (Registry.Profiles.Count == 0)
-        {
-            Registry.Profiles.Add(CreateDefaultProfile());
+            Save();
+            return true;
         }
-
-        if (string.IsNullOrWhiteSpace(Registry.ActiveProfileId)
-            || !Registry.Profiles.Any(p => string.Equals(p.Id, Registry.ActiveProfileId, StringComparison.OrdinalIgnoreCase)))
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
         {
-            Registry.ActiveProfileId = Registry.Profiles[0].Id;
+            _log.Warn($"Profile rename failed: {ex.Message}");
+            throw;
         }
-
-        Directory.CreateDirectory(_paths.ProfileDirectory(ActiveProfileId));
-        Save();
     }
 
-    private static ProfileInfo CreateDefaultProfile() => new()
+    public bool SetActive(string id)
     {
-        Id = "default",
-        Name = "Default",
-        CreatedAt = DateTimeOffset.UtcNow,
-    };
+        if (!_registry.SetActive(id))
+        {
+            return false;
+        }
+
+        Save();
+        Directory.CreateDirectory(_paths.ProfileDirectory(_registry.ActiveProfileId));
+        _log.Info($"Active profile set to {_registry.ActiveProfileId}");
+        return true;
+    }
+
+    public bool Delete(string id)
+    {
+        if (!_registry.Delete(id))
+        {
+            return false;
+        }
+
+        Save();
+        TryDeleteDirectory(_paths.ProfileDirectory(id));
+        TryDeleteDirectory(_paths.WebViewDataFolder(id));
+        TryDeleteDirectory(_paths.PrivateWebViewProfileFolder(id));
+        _log.Info($"Profile deleted: {id}");
+        return true;
+    }
+
+    private void EnsureDirectories(string profileId)
+    {
+        Directory.CreateDirectory(_paths.ProfileDirectory(profileId));
+        Directory.CreateDirectory(_paths.WebViewDataFolder(profileId));
+    }
+
+    private void TryDeleteDirectory(string path)
+    {
+        for (var attempt = 0; attempt < 4; attempt++)
+        {
+            try
+            {
+                if (Directory.Exists(path))
+                {
+                    Directory.Delete(path, recursive: true);
+                }
+
+                return;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                if (attempt == 3)
+                {
+                    _log.Warn($"Could not fully remove profile directory '{path}': {ex.Message}");
+                    return;
+                }
+
+                Thread.Sleep(120);
+            }
+        }
+    }
 }

@@ -5,11 +5,12 @@
         xmlns:controls="clr-namespace:PrismBolt.App.Controls"
         xmlns:views="clr-namespace:PrismBolt.App.Views"
         xmlns:icons="clr-namespace:PrismBolt.App.Icons"
+        xmlns:conv="clr-namespace:PrismBolt.App.Converters"
         Title="PrismBolt"
-        Width="1280"
-        Height="820"
-        MinWidth="760"
-        MinHeight="460"
+        Width="1360"
+        Height="860"
+        MinWidth="1120"
+        MinHeight="600"
         WindowStartupLocation="Manual"
         WindowStyle="None"
         ResizeMode="CanResize"
@@ -31,6 +32,14 @@
     </shell:WindowChrome.WindowChrome>
 
     <Window.Resources>
+        <!-- Tab status glyphs shared by both strip layouts -->
+        <Style x:Key="TabStatusIconStyle" TargetType="TextBlock" BasedOn="{StaticResource IconTextStyle}">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Foreground" Value="{DynamicResource TextTertiaryBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="3,0,0,0" />
+        </Style>
+
         <DataTemplate x:Key="TopTabTemplate">
             <Grid Margin="0,0,2,0">
                 <Button Style="{StaticResource TabSurfaceButtonStyle}"
@@ -41,7 +50,11 @@
                         Padding="7,0,26,0"
                         Command="{Binding DataContext.SelectTabCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                         CommandParameter="{Binding}"
+                        ContextMenuOpening="OnTabContextMenuOpening"
                         ToolTip="{Binding DisplayTitle}">
+                    <Button.ContextMenu>
+                        <ContextMenu />
+                    </Button.ContextMenu>
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
@@ -77,12 +90,27 @@
                                    RenderOptions.BitmapScalingMode="HighQuality"
                                    Visibility="{Binding Favicon, Converter={StaticResource NullToVisibilityConverter}}" />
                         </Grid>
-                        <TextBlock Grid.Column="2"
-                                   Text="{Binding DisplayTitle}"
-                                   FontSize="12"
-                                   TextTrimming="CharacterEllipsis"
-                                   TextWrapping="NoWrap"
-                                   VerticalAlignment="Center" />
+                        <DockPanel Grid.Column="2" VerticalAlignment="Center">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource TabStatusIconStyle}"
+                                           Text="{x:Static icons:LucideIcons.VenetianMask}"
+                                           Visibility="{Binding IsPrivate, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                <TextBlock Style="{StaticResource TabStatusIconStyle}"
+                                           Text="{x:Static icons:LucideIcons.Zap}"
+                                           Visibility="{Binding IsKeepAwake, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                <TextBlock Style="{StaticResource TabStatusIconStyle}"
+                                           Text="{x:Static icons:LucideIcons.AudioLines}"
+                                           Visibility="{Binding HasMedia, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                <TextBlock Style="{StaticResource TabStatusIconStyle}"
+                                           Text="{x:Static icons:LucideIcons.Moon}"
+                                           Visibility="{Binding IsSleeping, Converter={StaticResource BoolToVisibilityConverter}}" />
+                            </StackPanel>
+                            <TextBlock Text="{Binding DisplayTitle}"
+                                       FontSize="12"
+                                       TextTrimming="CharacterEllipsis"
+                                       TextWrapping="NoWrap"
+                                       VerticalAlignment="Center" />
+                        </DockPanel>
                     </Grid>
                 </Button>
                 <Button Style="{StaticResource TabCloseIconButtonStyle}"
@@ -98,6 +126,64 @@
             </Grid>
         </DataTemplate>
 
+        <DataTemplate x:Key="TopGroupTemplate">
+            <Grid Margin="0,0,2,0">
+                <Button Style="{StaticResource TabSurfaceButtonStyle}"
+                        AutomationProperties.Name="{Binding Name}"
+                        Height="30"
+                        MaxWidth="220"
+                        Padding="8,0"
+                        Command="{Binding DataContext.ToggleGroupCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                        CommandParameter="{Binding}"
+                        ContextMenuOpening="OnGroupContextMenuOpening"
+                        ToolTip="{Binding Name}">
+                    <Button.ContextMenu>
+                        <ContextMenu />
+                    </Button.ContextMenu>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Border Grid.Column="0"
+                                Width="10"
+                                Height="10"
+                                CornerRadius="5"
+                                Margin="0,0,6,0"
+                                VerticalAlignment="Center"
+                                Background="{Binding Color, Converter={StaticResource HexToBrushConverter}}" />
+                        <TextBlock Grid.Column="1" VerticalAlignment="Center" Margin="0,0,5,0">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource IconTextStyle}">
+                                    <Setter Property="FontSize" Value="11" />
+                                    <Setter Property="Text" Value="{x:Static icons:LucideIcons.ChevronDown}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Collapsed}" Value="True">
+                                            <Setter Property="Text" Value="{x:Static icons:LucideIcons.ChevronRight}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <TextBlock Grid.Column="2"
+                                   Text="{Binding Name}"
+                                   FontSize="12"
+                                   FontWeight="SemiBold"
+                                   TextTrimming="CharacterEllipsis"
+                                   VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="3"
+                                   Text="{Binding MemberCount}"
+                                   FontSize="10.5"
+                                   Margin="6,0,0,0"
+                                   Foreground="{DynamicResource TextTertiaryBrush}"
+                                   VerticalAlignment="Center" />
+                    </Grid>
+                </Button>
+            </Grid>
+        </DataTemplate>
+
         <DataTemplate x:Key="SidebarTabTemplate">
             <Grid Margin="0,0,0,2">
                 <Button Style="{StaticResource TabSurfaceButtonStyle}"
@@ -105,7 +191,11 @@
                         Padding="8,0,32,0"
                         Command="{Binding DataContext.SelectTabCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                         CommandParameter="{Binding}"
+                        ContextMenuOpening="OnTabContextMenuOpening"
                         ToolTip="{Binding DisplayTitle}">
+                    <Button.ContextMenu>
+                        <ContextMenu />
+                    </Button.ContextMenu>
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
@@ -141,12 +231,27 @@
                                    RenderOptions.BitmapScalingMode="HighQuality"
                                    Visibility="{Binding Favicon, Converter={StaticResource NullToVisibilityConverter}}" />
                         </Grid>
-                        <TextBlock Grid.Column="2"
-                                   Text="{Binding DisplayTitle}"
-                                   FontSize="12.5"
-                                   TextTrimming="CharacterEllipsis"
-                                   TextWrapping="NoWrap"
-                                   VerticalAlignment="Center" />
+                        <DockPanel Grid.Column="2" VerticalAlignment="Center">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource TabStatusIconStyle}"
+                                           Text="{x:Static icons:LucideIcons.VenetianMask}"
+                                           Visibility="{Binding IsPrivate, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                <TextBlock Style="{StaticResource TabStatusIconStyle}"
+                                           Text="{x:Static icons:LucideIcons.Zap}"
+                                           Visibility="{Binding IsKeepAwake, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                <TextBlock Style="{StaticResource TabStatusIconStyle}"
+                                           Text="{x:Static icons:LucideIcons.AudioLines}"
+                                           Visibility="{Binding HasMedia, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                <TextBlock Style="{StaticResource TabStatusIconStyle}"
+                                           Text="{x:Static icons:LucideIcons.Moon}"
+                                           Visibility="{Binding IsSleeping, Converter={StaticResource BoolToVisibilityConverter}}" />
+                            </StackPanel>
+                            <TextBlock Text="{Binding DisplayTitle}"
+                                       FontSize="12.5"
+                                       TextTrimming="CharacterEllipsis"
+                                       TextWrapping="NoWrap"
+                                       VerticalAlignment="Center" />
+                        </DockPanel>
                     </Grid>
                 </Button>
                 <Button Style="{StaticResource TabCloseIconButtonStyle}"
@@ -161,6 +266,70 @@
                 </Button>
             </Grid>
         </DataTemplate>
+
+        <DataTemplate x:Key="SidebarGroupTemplate">
+            <Grid Margin="0,0,0,2">
+                <Button Style="{StaticResource TabSurfaceButtonStyle}"
+                        AutomationProperties.Name="{Binding Name}"
+                        Height="34"
+                        Padding="8,0"
+                        Command="{Binding DataContext.ToggleGroupCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                        CommandParameter="{Binding}"
+                        ContextMenuOpening="OnGroupContextMenuOpening"
+                        ToolTip="{Binding Name}">
+                    <Button.ContextMenu>
+                        <ContextMenu />
+                    </Button.ContextMenu>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Border Grid.Column="0"
+                                Width="10"
+                                Height="10"
+                                CornerRadius="5"
+                                Margin="2,0,8,0"
+                                VerticalAlignment="Center"
+                                Background="{Binding Color, Converter={StaticResource HexToBrushConverter}}" />
+                        <TextBlock Grid.Column="1" VerticalAlignment="Center" Margin="0,0,7,0">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource IconTextStyle}">
+                                    <Setter Property="FontSize" Value="12" />
+                                    <Setter Property="Text" Value="{x:Static icons:LucideIcons.ChevronDown}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Collapsed}" Value="True">
+                                            <Setter Property="Text" Value="{x:Static icons:LucideIcons.ChevronRight}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <TextBlock Grid.Column="2"
+                                   Text="{Binding Name}"
+                                   FontSize="12.5"
+                                   FontWeight="SemiBold"
+                                   TextTrimming="CharacterEllipsis"
+                                   VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="3"
+                                   Text="{Binding MemberCount}"
+                                   FontSize="11"
+                                   Margin="6,0,2,0"
+                                   Foreground="{DynamicResource TextTertiaryBrush}"
+                                   VerticalAlignment="Center" />
+                    </Grid>
+                </Button>
+            </Grid>
+        </DataTemplate>
+
+        <conv:TabStripTemplateSelector x:Key="TopStripSelector"
+                                       TabTemplate="{StaticResource TopTabTemplate}"
+                                       GroupTemplate="{StaticResource TopGroupTemplate}" />
+        <conv:TabStripTemplateSelector x:Key="SideStripSelector"
+                                       TabTemplate="{StaticResource SidebarTabTemplate}"
+                                       GroupTemplate="{StaticResource SidebarGroupTemplate}" />
     </Window.Resources>
 
     <Grid x:Name="RootGrid">
@@ -179,33 +348,52 @@
             </Grid.ColumnDefinitions>
 
             <Grid Grid.Column="0">
-                <TextBlock Text="{Binding ActiveTab.DisplayTitle, FallbackValue=PrismBolt, TargetNullValue=PrismBolt}"
-                           FontSize="11.5"
-                           Foreground="{DynamicResource TextTertiaryBrush}"
-                           HorizontalAlignment="Center"
-                           VerticalAlignment="Center"
-                           TextTrimming="CharacterEllipsis"
-                           MaxWidth="520"
-                           IsHitTestVisible="False"
-                           Visibility="{Binding IsSidePlacement, Converter={StaticResource BoolToVisibilityConverter}}" />
+                <!-- Side placement: single active tab title -->
+                <Grid Visibility="{Binding IsSidePlacement, Converter={StaticResource BoolToVisibilityConverter}}">
+                    <StackPanel Orientation="Horizontal"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                IsHitTestVisible="False">
+                        <TextBlock Text="{Binding ActiveTab.DisplayTitle, FallbackValue=PrismBolt, TargetNullValue=PrismBolt}"
+                                   FontSize="11.5"
+                                   Foreground="{DynamicResource TextTertiaryBrush}"
+                                   TextTrimming="CharacterEllipsis"
+                                   MaxWidth="520" />
+                        <TextBlock Style="{StaticResource IconTextStyle}"
+                                   FontSize="11"
+                                   Margin="6,0,0,0"
+                                   Foreground="{DynamicResource TextTertiaryBrush}"
+                                   Text="{x:Static icons:LucideIcons.VenetianMask}"
+                                   Visibility="{Binding IsActivePrivate, Converter={StaticResource BoolToVisibilityConverter}}" />
+                    </StackPanel>
+                </Grid>
 
+                <!-- Top placement: tab strip -->
                 <Grid Visibility="{Binding IsTopPlacement, Converter={StaticResource BoolToVisibilityConverter}}">
                     <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
 
+                    <TextBlock Grid.Column="0"
+                               Text="PrismBolt"
+                               Style="{StaticResource BrandTextStyle}"
+                               FontSize="12"
+                               Margin="14,0,10,0"
+                               VerticalAlignment="Center" />
+
                     <ScrollViewer x:Name="TopTabScroll"
-                                  Grid.Column="0"
+                                  Grid.Column="1"
                                   HorizontalScrollBarVisibility="Hidden"
                                   VerticalScrollBarVisibility="Disabled"
                                   HorizontalContentAlignment="Left"
                                   VerticalContentAlignment="Center"
-                                  Margin="6,0,0,0"
+                                  Margin="0,0,4,0"
                                   PreviewMouseWheel="OnTopTabScrollMouseWheel">
                         <ItemsControl x:Name="TopTabsControl"
-                                      ItemsSource="{Binding Tabs}"
-                                      ItemTemplate="{StaticResource TopTabTemplate}">
+                                      ItemsSource="{Binding TabStripItems}"
+                                      ItemTemplateSelector="{StaticResource TopStripSelector}">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
                                     <StackPanel Orientation="Horizontal" />
@@ -214,14 +402,21 @@
                         </ItemsControl>
                     </ScrollViewer>
 
-                    <Button Grid.Column="1"
-                            AutomationProperties.Name="New tab"
-                            Style="{StaticResource ToolbarButtonStyle}"
-                            Command="{Binding NewTabCommand}"
-                            ToolTip="New tab (Ctrl+T)"
-                            Margin="4,0,8,0">
-                        <TextBlock Style="{StaticResource IconTextStyle}" FontSize="16" Text="{x:Static icons:LucideIcons.Plus}" />
-                    </Button>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal">
+                        <Button AutomationProperties.Name="New tab"
+                                Style="{StaticResource ToolbarButtonStyle}"
+                                Command="{Binding NewTabCommand}"
+                                ToolTip="New tab (Ctrl+T)"
+                                Margin="2,0,0,0">
+                            <TextBlock Style="{StaticResource IconTextStyle}" FontSize="16" Text="{x:Static icons:LucideIcons.Plus}" />
+                        </Button>
+                        <Button AutomationProperties.Name="New private tab"
+                                Style="{StaticResource ToolbarButtonStyle}"
+                                Command="{Binding NewPrivateTabCommand}"
+                                ToolTip="New private tab (Ctrl+Shift+N)">
+                            <TextBlock Style="{StaticResource IconTextStyle}" FontSize="15" Text="{x:Static icons:LucideIcons.VenetianMask}" />
+                        </Button>
+                    </StackPanel>
                 </Grid>
             </Grid>
 
@@ -233,6 +428,7 @@
             <Grid.ColumnDefinitions>
                 <ColumnDefinition x:Name="SidebarColumn" Width="0" />
                 <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
 
             <!-- Sidebar -->
@@ -246,16 +442,18 @@
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
 
                     <Grid Grid.Row="0"
-                          Margin="18,16,10,12"
+                          Margin="18,14,10,10"
                           Background="Transparent"
                           MouseLeftButtonDown="OnTitleBarMouseDown">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <TextBlock Text="PrismBolt"
@@ -263,6 +461,13 @@
                                    FontSize="21"
                                    VerticalAlignment="Center" />
                         <Button Grid.Column="1"
+                                AutomationProperties.Name="New private tab"
+                                Style="{StaticResource IconButtonStyle}"
+                                Command="{Binding NewPrivateTabCommand}"
+                                ToolTip="New private tab (Ctrl+Shift+N)">
+                            <TextBlock Style="{StaticResource IconTextStyle}" FontSize="15" Text="{x:Static icons:LucideIcons.VenetianMask}" />
+                        </Button>
+                        <Button Grid.Column="2"
                                 AutomationProperties.Name="Collapse sidebar"
                                 Style="{StaticResource IconButtonStyle}"
                                 Command="{Binding ToggleSidebarCommand}"
@@ -275,7 +480,7 @@
                             AutomationProperties.Name="New tab"
                             Style="{StaticResource PrimaryButtonStyle}"
                             Height="38"
-                            Margin="14,0,14,12"
+                            Margin="14,0,14,10"
                             Command="{Binding NewTabCommand}"
                             ToolTip="New tab (Ctrl+T)">
                         <StackPanel Orientation="Horizontal">
@@ -284,12 +489,48 @@
                         </StackPanel>
                     </Button>
 
-                    <Grid Grid.Row="2">
+                    <!-- Active space strip -->
+                    <Button Grid.Row="2"
+                            Style="{StaticResource GhostButtonStyle}"
+                            Height="30"
+                            Margin="10,0,10,6"
+                            Padding="10,0"
+                            HorizontalContentAlignment="Stretch"
+                            Click="OnSpaceMenuClick"
+                            ToolTip="Switch space">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Border Grid.Column="0"
+                                    Width="9"
+                                    Height="9"
+                                    CornerRadius="5"
+                                    Margin="0,0,8,0"
+                                    VerticalAlignment="Center"
+                                    Background="{Binding ActiveSpaceColor, Converter={StaticResource HexToBrushConverter}}" />
+                            <TextBlock Grid.Column="1"
+                                       Text="{Binding ActiveSpaceName}"
+                                       FontSize="12"
+                                       TextTrimming="CharacterEllipsis"
+                                       VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="2"
+                                       Style="{StaticResource IconTextStyle}"
+                                       FontSize="12"
+                                       Text="{x:Static icons:LucideIcons.ChevronUp}"
+                                       Foreground="{DynamicResource TextTertiaryBrush}"
+                                       VerticalAlignment="Center" />
+                        </Grid>
+                    </Button>
+
+                    <Grid Grid.Row="3">
                         <ScrollViewer VerticalScrollBarVisibility="Auto"
                                       HorizontalScrollBarVisibility="Disabled"
                                       Margin="8,0,6,0">
-                            <ItemsControl ItemsSource="{Binding Tabs}"
-                                          ItemTemplate="{StaticResource SidebarTabTemplate}">
+                            <ItemsControl ItemsSource="{Binding TabStripItems}"
+                                          ItemTemplateSelector="{StaticResource SideStripSelector}">
                                 <ItemsControl.ItemsPanel>
                                     <ItemsPanelTemplate>
                                         <StackPanel />
@@ -306,8 +547,45 @@
                                    Visibility="{Binding Tabs.Count, Converter={StaticResource CountToVisibilityConverter}, ConverterParameter=invert}" />
                     </Grid>
 
-                    <StackPanel Grid.Row="3" Margin="10,8,10,12">
+                    <StackPanel Grid.Row="4" Margin="10,8,10,12">
                         <Border Style="{StaticResource DividerStyle}" Margin="4,0,4,8" />
+                        <Button Style="{StaticResource GhostButtonStyle}"
+                                Height="38"
+                                HorizontalContentAlignment="Stretch"
+                                Click="OnProfileMenuClick"
+                                ToolTip="Switch profile">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Border Grid.Column="0"
+                                        Width="26"
+                                        Height="26"
+                                        CornerRadius="13"
+                                        Margin="0,0,9,0"
+                                        VerticalAlignment="Center"
+                                        Background="{Binding ActiveProfileColor, Converter={StaticResource HexToBrushConverter}}">
+                                    <TextBlock Text="{Binding ActiveProfileInitial}"
+                                               FontSize="11"
+                                               FontWeight="SemiBold"
+                                               HorizontalAlignment="Center"
+                                               VerticalAlignment="Center"
+                                               Foreground="{Binding ActiveProfileColor, Converter={StaticResource ContrastForegroundConverter}}" />
+                                </Border>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding ActiveProfileName}" FontSize="12.5" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="Profile" FontSize="10.5" Foreground="{DynamicResource TextTertiaryBrush}" />
+                                </StackPanel>
+                                <TextBlock Grid.Column="2"
+                                           Style="{StaticResource IconTextStyle}"
+                                           FontSize="12"
+                                           Text="{x:Static icons:LucideIcons.ChevronUp}"
+                                           Foreground="{DynamicResource TextTertiaryBrush}"
+                                           VerticalAlignment="Center" />
+                            </Grid>
+                        </Button>
                         <Button Style="{StaticResource GhostButtonStyle}"
                                 AutomationProperties.Name="Settings"
                                 HorizontalContentAlignment="Left"
@@ -336,13 +614,14 @@
             <Grid Grid.Column="1" Background="Transparent">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
                     <RowDefinition Height="2" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
 
                 <!-- Toolbar -->
                 <Border Grid.Row="0" Background="{DynamicResource ChromeBackgroundBrush}">
-                    <Grid Height="52" Margin="10,0,10,0">
+                    <Grid x:Name="ToolbarGrid" Height="52" Margin="10,0,10,0" ClipToBounds="True">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
@@ -383,10 +662,40 @@
                                     ToolTip="Home">
                                 <TextBlock Style="{StaticResource IconTextStyle}" FontSize="15" Text="{x:Static icons:LucideIcons.House}" />
                             </Button>
+                            <Button x:Name="ToolbarSpaceChip"
+                                    Style="{StaticResource GhostButtonStyle}"
+                                    Height="30"
+                                    Margin="5,0,0,0"
+                                    Padding="10,0"
+                                    HorizontalContentAlignment="Stretch"
+                                    Click="OnSpaceMenuClick"
+                                    ToolTip="Switch space">
+                                <StackPanel Orientation="Horizontal">
+                                    <Border Width="9"
+                                            Height="9"
+                                            CornerRadius="5"
+                                            Margin="0,0,7,0"
+                                            VerticalAlignment="Center"
+                                            Background="{Binding ActiveSpaceColor, Converter={StaticResource HexToBrushConverter}}" />
+                                    <TextBlock Text="{Binding ActiveSpaceName}"
+                                               FontSize="12"
+                                               MaxWidth="130"
+                                               TextTrimming="CharacterEllipsis"
+                                               VerticalAlignment="Center" />
+                                    <TextBlock Style="{StaticResource IconTextStyle}"
+                                               FontSize="11"
+                                               Margin="5,0,0,0"
+                                               Text="{x:Static icons:LucideIcons.ChevronUp}"
+                                               Foreground="{DynamicResource TextTertiaryBrush}"
+                                               VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
                         </StackPanel>
 
                         <Border Grid.Column="1"
+                                x:Name="AddressShell"
                                 Height="38"
+                                MinWidth="160"
                                 Margin="8,0,8,0"
                                 VerticalAlignment="Center">
                             <Border.Style>
@@ -434,24 +743,156 @@
                                     ToolTip="New tab (Ctrl+T)">
                                 <TextBlock Style="{StaticResource IconTextStyle}" FontSize="16" Text="{x:Static icons:LucideIcons.Plus}" />
                             </Button>
-                            <Button Style="{StaticResource ToolbarButtonStyle}"
-                                    AutomationProperties.Name="Settings"
-                                    Command="{Binding OpenSettingsCommand}"
-                                    ToolTip="Settings (Ctrl+,)">
-                                <TextBlock Style="{StaticResource IconTextStyle}" FontSize="15" Text="{x:Static icons:LucideIcons.Settings}" />
+                            <Button x:Name="BookmarkButton"
+                                    Style="{StaticResource ToolbarToggleButtonStyle}"
+                                    AutomationProperties.Name="Bookmark this page"
+                                    Tag="{Binding IsActiveBookmarked}"
+                                    Command="{Binding ToggleBookmarkCommand}"
+                                    IsEnabled="{Binding CanBookmark}"
+                                    ToolTip="Bookmark this page (Ctrl+D)">
+                                <TextBlock Style="{StaticResource IconTextStyle}" FontSize="15" Text="{x:Static icons:LucideIcons.Star}" />
+                            </Button>
+                            <Button x:Name="KeepAwakeButton"
+                                    Style="{StaticResource ToolbarToggleButtonStyle}"
+                                    AutomationProperties.Name="Keep tab awake"
+                                    Tag="{Binding IsActiveKeepAwake}"
+                                    Command="{Binding ToggleKeepAwakeCommand}"
+                                    IsEnabled="{Binding CanKeepAwake}"
+                                    ToolTip="Keep this tab from sleeping">
+                                <TextBlock Style="{StaticResource IconTextStyle}" FontSize="15" Text="{x:Static icons:LucideIcons.Zap}" />
+                            </Button>
+                            <Button x:Name="SplitButton"
+                                    Style="{StaticResource ToolbarToggleButtonStyle}"
+                                    AutomationProperties.Name="Split view"
+                                    Tag="{Binding IsSplitActive}"
+                                    IsEnabled="{Binding CanSplit}"
+                                    Click="OnSplitMenuClick"
+                                    ToolTip="Split view">
+                                <TextBlock Style="{StaticResource IconTextStyle}" FontSize="15" Text="{x:Static icons:LucideIcons.Columns2}" />
+                            </Button>
+                            <Button x:Name="FindButton"
+                                    Style="{StaticResource ToolbarButtonStyle}"
+                                    AutomationProperties.Name="Find on page"
+                                    Command="{Binding OpenFindCommand}"
+                                    IsEnabled="{Binding IsActiveTabOnHome, Converter={StaticResource InverseBoolConverter}}"
+                                    ToolTip="Find on page (Ctrl+F)">
+                                <TextBlock Style="{StaticResource IconTextStyle}" FontSize="15" Text="{x:Static icons:LucideIcons.Search}" />
+                            </Button>
+                            <Button x:Name="PanelsButton"
+                                    Style="{StaticResource ToolbarToggleButtonStyle}"
+                                    AutomationProperties.Name="Panels"
+                                    Tag="{Binding IsSidePanelOpen}"
+                                    Click="OnPanelsMenuClick"
+                                    ToolTip="Panels">
+                                <TextBlock Style="{StaticResource IconTextStyle}" FontSize="15" Text="{x:Static icons:LucideIcons.PanelRight}" />
+                            </Button>
+                            <Button AutomationProperties.Name="Profile"
+                                    Width="34"
+                                    Height="34"
+                                    Margin="2,0"
+                                    Background="Transparent"
+                                    BorderThickness="0"
+                                    Cursor="Hand"
+                                    FocusVisualStyle="{x:Null}"
+                                    Click="OnProfileMenuClick"
+                                    ToolTip="{Binding ActiveProfileName}">
+                                <Border Width="26"
+                                        Height="26"
+                                        CornerRadius="13"
+                                        Background="{Binding ActiveProfileColor, Converter={StaticResource HexToBrushConverter}}">
+                                    <TextBlock Text="{Binding ActiveProfileInitial}"
+                                               FontSize="11"
+                                               FontWeight="SemiBold"
+                                               HorizontalAlignment="Center"
+                                               VerticalAlignment="Center"
+                                               Foreground="{Binding ActiveProfileColor, Converter={StaticResource ContrastForegroundConverter}}" />
+                                </Border>
                             </Button>
                             <Button Style="{StaticResource ToolbarButtonStyle}"
-                                    AutomationProperties.Name="{Binding TabPlacementLabel}"
-                                    Command="{Binding ToggleTabPlacementCommand}"
-                                    ToolTip="Toggle tab placement (Ctrl+Alt+S)">
-                                <TextBlock Style="{StaticResource IconTextStyle}" FontSize="15" Text="{x:Static icons:LucideIcons.Layout}" />
+                                    AutomationProperties.Name="More"
+                                    Click="OnMoreMenuClick"
+                                    ToolTip="More">
+                                <TextBlock Style="{StaticResource IconTextStyle}" FontSize="16" Text="{x:Static icons:LucideIcons.EllipsisVertical}" />
                             </Button>
                         </StackPanel>
                     </Grid>
                 </Border>
 
-                <!-- Loading line -->
+                <!-- Find bar -->
                 <Border Grid.Row="1"
+                        Background="{DynamicResource ChromeBackgroundBrush}"
+                        BorderBrush="{DynamicResource BorderBrush}"
+                        BorderThickness="0,1,0,1"
+                        Visibility="{Binding IsFindVisible, Converter={StaticResource BoolToVisibilityConverter}}">
+                    <Grid Height="40" Margin="12,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0"
+                                   Style="{StaticResource IconTextStyle}"
+                                   FontSize="14"
+                                   Foreground="{DynamicResource TextSecondaryBrush}"
+                                   Text="{x:Static icons:LucideIcons.Search}"
+                                   Margin="0,0,8,0" />
+                        <TextBox x:Name="FindBox"
+                                 Grid.Column="1"
+                                 AutomationProperties.Name="Find on page"
+                                 Style="{StaticResource BareTextBoxStyle}"
+                                 Text="{Binding FindQuery, UpdateSourceTrigger=PropertyChanged}"
+                                 VerticalAlignment="Center"
+                                 VerticalContentAlignment="Center"
+                                 SpellCheck.IsEnabled="False"
+                                 KeyDown="OnFindKeyDown" />
+                        <TextBlock Grid.Column="2"
+                                   Text="{Binding FindMatchText}"
+                                   FontSize="11.5"
+                                   Foreground="{DynamicResource TextTertiaryBrush}"
+                                   VerticalAlignment="Center"
+                                   Margin="10,0" />
+                        <Button Grid.Column="3"
+                                Style="{StaticResource ToolbarButtonStyle}"
+                                Height="28"
+                                Width="30"
+                                Command="{Binding FindPrevCommand}"
+                                ToolTip="Previous match (Shift+Enter)">
+                            <TextBlock Style="{StaticResource IconTextStyle}" FontSize="14" Text="{x:Static icons:LucideIcons.ChevronUp}" />
+                        </Button>
+                        <Button Grid.Column="4"
+                                Style="{StaticResource ToolbarButtonStyle}"
+                                Height="28"
+                                Width="30"
+                                Command="{Binding FindNextCommand}"
+                                ToolTip="Next match (Enter)">
+                            <TextBlock Style="{StaticResource IconTextStyle}" FontSize="14" Text="{x:Static icons:LucideIcons.ChevronDown}" />
+                        </Button>
+                        <Button Grid.Column="5"
+                                Style="{StaticResource ToolbarToggleButtonStyle}"
+                                Height="28"
+                                Width="30"
+                                Tag="{Binding FindCaseSensitive}"
+                                Command="{Binding ToggleFindCaseCommand}"
+                                ToolTip="Match case">
+                            <TextBlock Text="Aa" FontSize="11" FontWeight="SemiBold" />
+                        </Button>
+                        <Button Grid.Column="6"
+                                Style="{StaticResource ToolbarButtonStyle}"
+                                Height="28"
+                                Width="30"
+                                Command="{Binding CloseFindCommand}"
+                                ToolTip="Close find (Esc)">
+                            <TextBlock Style="{StaticResource IconTextStyle}" FontSize="13" Text="{x:Static icons:LucideIcons.Close}" />
+                        </Button>
+                    </Grid>
+                </Border>
+
+                <!-- Loading line -->
+                <Border Grid.Row="2"
                         ClipToBounds="True"
                         Background="Transparent"
                         Visibility="{Binding IsActiveTabLoading, Converter={StaticResource BoolToVisibilityConverter}}">
@@ -478,18 +919,18 @@
                     </Border>
                 </Border>
 
-                <!-- Content: tab hosts + shared home surface -->
-                <Grid Grid.Row="2" ClipToBounds="True">
-                    <ItemsControl ItemsSource="{Binding Tabs}">
+                <!-- Content: active + split tab hosts + shared home surface -->
+                <Grid Grid.Row="3" ClipToBounds="True">
+                    <ItemsControl ItemsSource="{Binding AllTabs}">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
-                                <Grid />
+                                <controls:SplitPanePanel />
                             </ItemsPanelTemplate>
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemContainerStyle>
                             <Style TargetType="{x:Type ContentPresenter}">
                                 <Setter Property="Visibility"
-                                        Value="{Binding IsActive, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                        Value="{Binding IsVisibleInPane, Converter={StaticResource BoolToVisibilityConverter}}" />
                             </Style>
                         </ItemsControl.ItemContainerStyle>
                         <ItemsControl.ItemTemplate>
@@ -502,6 +943,14 @@
                     <views:HomeView Visibility="{Binding IsActiveTabOnHome, Converter={StaticResource BoolToVisibilityConverter}}" />
                 </Grid>
             </Grid>
+
+            <!-- Right side panel -->
+            <Border Grid.Column="2"
+                    Width="340"
+                    Background="{DynamicResource ChromeBackgroundBrush}"
+                    Visibility="{Binding IsSidePanelOpen, Converter={StaticResource BoolToVisibilityConverter}}">
+                <views:SidePanelView />
+            </Border>
         </Grid>
     </Grid>
 </Window>

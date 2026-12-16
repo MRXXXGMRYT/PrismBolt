@@ -628,6 +628,42 @@
                                                   IsChecked="{Binding PreventCrossSiteTracking, Mode=TwoWay}"
                                                   VerticalAlignment="Center" />
                                 </Grid>
+
+                                <Border Style="{StaticResource DividerStyle}" />
+
+                                <TextBlock Text="Private tabs" Style="{StaticResource SettingsLabelStyle}" />
+                                <TextBlock Text="Private tabs never keep history, passwords, or saved state. Each tab can use its own temporary profile."
+                                           Style="{StaticResource SettingsHintStyle}" />
+                                <ComboBox Margin="0,8,0,0"
+                                          Width="280"
+                                          HorizontalAlignment="Left"
+                                          AutomationProperties.Name="Private tab isolation"
+                                          Style="{StaticResource SettingsComboBoxStyle}"
+                                          ItemsSource="{Binding IsolationOptions}"
+                                          DisplayMemberPath="Label"
+                                          SelectedValuePath="Value"
+                                          SelectedValue="{Binding PrivateIsolation, Mode=TwoWay}" />
+
+                                <Border Style="{StaticResource DividerStyle}" />
+
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="Import browser data" Style="{StaticResource SettingsLabelStyle}" />
+                                        <TextBlock Text="Bring in bookmarks from an HTML or JSON export, or history from a SQLite database."
+                                                   Style="{StaticResource SettingsHintStyle}" />
+                                    </StackPanel>
+                                    <Button Grid.Column="1"
+                                            Style="{StaticResource SecondaryButtonStyle}"
+                                            AutomationProperties.Name="Import browser data"
+                                            Content="Import data"
+                                            Height="36"
+                                            VerticalAlignment="Center"
+                                            Click="OnImportClick" />
+                                </Grid>
                             </StackPanel>
                         </Border>
 
@@ -682,6 +718,65 @@
                                                   AutomationProperties.Name="Reopen with Ctrl+Z"
                                                   Style="{StaticResource ToggleSwitchStyle}"
                                                   IsChecked="{Binding ReopenClosedTabWithCtrlZ, Mode=TwoWay}"
+                                                  VerticalAlignment="Center" />
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource SettingsCardStyle}" Margin="0,14,0,0">
+                            <StackPanel>
+                                <TextBlock Text="Tabs" Style="{StaticResource SubheadingTextStyle}" />
+                                <Grid Margin="0,14,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="Sleep inactive tabs" Style="{StaticResource SettingsLabelStyle}" />
+                                        <TextBlock Text="Suspends background tabs after five minutes without use to save memory."
+                                                   Style="{StaticResource SettingsHintStyle}" />
+                                    </StackPanel>
+                                    <ToggleButton Grid.Column="1"
+                                                  AutomationProperties.Name="Sleep inactive tabs"
+                                                  Style="{StaticResource ToggleSwitchStyle}"
+                                                  IsChecked="{Binding SleepInactiveTabs, Mode=TwoWay}"
+                                                  VerticalAlignment="Center" />
+                                </Grid>
+
+                                <Border Style="{StaticResource DividerStyle}" />
+
+                                <TextBlock Text="Automatically close idle tabs" Style="{StaticResource SettingsLabelStyle}" />
+                                <TextBlock Text="Closes background tabs that have been idle for the selected time."
+                                           Style="{StaticResource SettingsHintStyle}" />
+                                <ComboBox Margin="0,8,0,0"
+                                          Width="210"
+                                          HorizontalAlignment="Left"
+                                          AutomationProperties.Name="Automatically close idle tabs"
+                                          Style="{StaticResource SettingsComboBoxStyle}"
+                                          ItemsSource="{Binding IdleCloseOptions}"
+                                          DisplayMemberPath="Label"
+                                          SelectedValuePath="Value"
+                                          SelectedValue="{Binding AutoCloseIdleMinutes, Mode=TwoWay}" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource SettingsCardStyle}" Margin="0,14,0,0">
+                            <StackPanel>
+                                <TextBlock Text="Links" Style="{StaticResource SubheadingTextStyle}" />
+                                <Grid Margin="0,14,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="Open external links in compact window" Style="{StaticResource SettingsLabelStyle}" />
+                                        <TextBlock Text="Links that request a new window open in a small standalone window instead of a new tab."
+                                                   Style="{StaticResource SettingsHintStyle}" />
+                                    </StackPanel>
+                                    <ToggleButton Grid.Column="1"
+                                                  AutomationProperties.Name="Open external links in compact window"
+                                                  Style="{StaticResource ToggleSwitchStyle}"
+                                                  IsChecked="{Binding OpenExternalLinksInCompactWindow, Mode=TwoWay}"
                                                   VerticalAlignment="Center" />
                                 </Grid>
                             </StackPanel>
@@ -754,6 +849,14 @@
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
+                                    <TextBlock Text="New private tab" Style="{StaticResource CaptionTextStyle}" />
+                                    <TextBlock Grid.Column="1" Text="Ctrl+Shift+N" Style="{StaticResource CaptionTextStyle}" />
+                                </Grid>
+                                <Grid Margin="0,8,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
                                     <TextBlock Text="Close tab" Style="{StaticResource CaptionTextStyle}" />
                                     <TextBlock Grid.Column="1" Text="Ctrl+W" Style="{StaticResource CaptionTextStyle}" />
                                 </Grid>
@@ -804,6 +907,54 @@
                                     </Grid.ColumnDefinitions>
                                     <TextBlock Text="Side / top tabs" Style="{StaticResource CaptionTextStyle}" />
                                     <TextBlock Grid.Column="1" Text="Ctrl+Alt+S" Style="{StaticResource CaptionTextStyle}" />
+                                </Grid>
+                                <Grid Margin="0,8,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Find on page" Style="{StaticResource CaptionTextStyle}" />
+                                    <TextBlock Grid.Column="1" Text="Ctrl+F" Style="{StaticResource CaptionTextStyle}" />
+                                </Grid>
+                                <Grid Margin="0,8,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Next / previous match" Style="{StaticResource CaptionTextStyle}" />
+                                    <TextBlock Grid.Column="1" Text="F3 / Shift+F3" Style="{StaticResource CaptionTextStyle}" />
+                                </Grid>
+                                <Grid Margin="0,8,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Downloads" Style="{StaticResource CaptionTextStyle}" />
+                                    <TextBlock Grid.Column="1" Text="Ctrl+J" Style="{StaticResource CaptionTextStyle}" />
+                                </Grid>
+                                <Grid Margin="0,8,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="History" Style="{StaticResource CaptionTextStyle}" />
+                                    <TextBlock Grid.Column="1" Text="Ctrl+H" Style="{StaticResource CaptionTextStyle}" />
+                                </Grid>
+                                <Grid Margin="0,8,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Bookmark current page" Style="{StaticResource CaptionTextStyle}" />
+                                    <TextBlock Grid.Column="1" Text="Ctrl+D" Style="{StaticResource CaptionTextStyle}" />
+                                </Grid>
+                                <Grid Margin="0,8,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Close find or cancel" Style="{StaticResource CaptionTextStyle}" />
+                                    <TextBlock Grid.Column="1" Text="Esc" Style="{StaticResource CaptionTextStyle}" />
                                 </Grid>
                                 <Grid Margin="0,8,0,0">
                                     <Grid.ColumnDefinitions>

@@ -1,6 +1,6 @@
 # PrismBolt v1.0.0 — Build Plan
 
-Status: **In progress — Milestone 1**
+Status: **In progress — Milestone 2 complete, Milestone 3 current**
 Repository: `https://github.com/MRXXXGMRYT/PrismBolt` (private)
 Target: Windows 10 22H2+ / Windows 11, `net10.0-windows`, WPF, WebView2
 
@@ -77,7 +77,7 @@ logs/                              Local diagnostics only; no telemetry
 
 ## 3. Milestones
 
-### M1 — Foundation & Core Shell (current)
+### M1 — Foundation & Core Shell (complete)
 - Repository, solution, CI, docs, license/third-party notices.
 - WPF shell with custom chrome, Windows 11 Mica/Acrylic with solid-surface fallback on Windows 10, dark/light/system themes, accent color, Lucide icon font, bundled default fonts.
 - Start with **no tabs**; closing all tabs keeps the window open and shows the home surface.
@@ -89,7 +89,7 @@ logs/                              Local diagnostics only; no telemetry
 - Settings window covering appearance, layout, home, search, and behavior basics; persisted per profile.
 - Unit/integration tests for parsing, settings, history, closed-tab stack, database migrations, tab numbering.
 
-### M2 — Spaces, Profiles, Tab Organization & Window Features
+### M2 — Spaces, Profiles, Tab Organization & Window Features (complete — see `docs/M2_FIX_VERIFICATION.md`)
 - Profiles (create/switch/delete, isolated WebView2 data, profile-scoped history/settings).
 - Spaces (color, name, per-space tabs/pins/groups, switch/reorder).
 - Tab groups (named, collapsible).

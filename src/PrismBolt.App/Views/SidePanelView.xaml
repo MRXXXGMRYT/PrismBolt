@@ -1,0 +1,638 @@
+<UserControl x:Class="PrismBolt.App.Views.SidePanelView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:icons="clr-namespace:PrismBolt.App.Icons"
+             xmlns:vm="clr-namespace:PrismBolt.App.ViewModels"
+             Background="{DynamicResource ChromeBackgroundBrush}">
+    <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1,0,0,0">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="44" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <!-- Panel title -->
+            <Grid Grid.Row="0" Margin="14,0,8,0">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Style="{StaticResource IconTextStyle}"
+                               FontSize="15"
+                               Foreground="{DynamicResource TextSecondaryBrush}"
+                               Text="{x:Static icons:LucideIcons.Bookmark}"
+                               Margin="0,0,9,0"
+                               Visibility="{Binding IsBookmarksPanelActive, Converter={StaticResource BoolToVisibilityConverter}}" />
+                    <TextBlock Style="{StaticResource IconTextStyle}"
+                               FontSize="15"
+                               Foreground="{DynamicResource TextSecondaryBrush}"
+                               Text="{x:Static icons:LucideIcons.Pin}"
+                               Margin="0,0,9,0"
+                               Visibility="{Binding IsPinnedPanelActive, Converter={StaticResource BoolToVisibilityConverter}}" />
+                    <TextBlock Style="{StaticResource IconTextStyle}"
+                               FontSize="15"
+                               Foreground="{DynamicResource TextSecondaryBrush}"
+                               Text="{x:Static icons:LucideIcons.History}"
+                               Margin="0,0,9,0"
+                               Visibility="{Binding IsHistoryPanelActive, Converter={StaticResource BoolToVisibilityConverter}}" />
+                    <TextBlock Style="{StaticResource IconTextStyle}"
+                               FontSize="15"
+                               Foreground="{DynamicResource TextSecondaryBrush}"
+                               Text="{x:Static icons:LucideIcons.Download}"
+                               Margin="0,0,9,0"
+                               Visibility="{Binding IsDownloadsPanelActive, Converter={StaticResource BoolToVisibilityConverter}}" />
+                    <TextBlock Style="{StaticResource IconTextStyle}"
+                               FontSize="15"
+                               Foreground="{DynamicResource TextSecondaryBrush}"
+                               Text="{x:Static icons:LucideIcons.AudioLines}"
+                               Margin="0,0,9,0"
+                               Visibility="{Binding IsPlayingPanelActive, Converter={StaticResource BoolToVisibilityConverter}}" />
+
+                    <TextBlock Text="Bookmarks" FontSize="12.5" FontWeight="SemiBold"
+                               Visibility="{Binding IsBookmarksPanelActive, Converter={StaticResource BoolToVisibilityConverter}}" />
+                    <TextBlock Text="Pinned" FontSize="12.5" FontWeight="SemiBold"
+                               Visibility="{Binding IsPinnedPanelActive, Converter={StaticResource BoolToVisibilityConverter}}" />
+                    <TextBlock Text="History" FontSize="12.5" FontWeight="SemiBold"
+                               Visibility="{Binding IsHistoryPanelActive, Converter={StaticResource BoolToVisibilityConverter}}" />
+                    <TextBlock Text="Downloads" FontSize="12.5" FontWeight="SemiBold"
+                               Visibility="{Binding IsDownloadsPanelActive, Converter={StaticResource BoolToVisibilityConverter}}" />
+                    <TextBlock Text="What's playing" FontSize="12.5" FontWeight="SemiBold"
+                               Visibility="{Binding IsPlayingPanelActive, Converter={StaticResource BoolToVisibilityConverter}}" />
+                </StackPanel>
+
+                <Button HorizontalAlignment="Right"
+                        AutomationProperties.Name="Close panel"
+                        Style="{StaticResource IconButtonStyle}"
+                        Width="28"
+                        Height="28"
+                        Command="{Binding CloseSidePanelCommand}"
+                        ToolTip="Close panel">
+                    <TextBlock Style="{StaticResource IconTextStyle}" FontSize="13" Text="{x:Static icons:LucideIcons.Close}" />
+                </Button>
+            </Grid>
+
+            <!-- Panel switcher -->
+            <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="8,0,8,6">
+                <Button Style="{StaticResource PanelTabButtonStyle}"
+                        AutomationProperties.Name="Bookmarks"
+                        ToolTip="Bookmarks"
+                        Tag="{Binding IsBookmarksPanelActive}"
+                        Command="{Binding SelectSidePanelCommand}"
+                        CommandParameter="{x:Static vm:SidePanelKind.Bookmarks}">
+                    <TextBlock Style="{StaticResource IconTextStyle}" FontSize="15" Text="{x:Static icons:LucideIcons.Bookmark}" />
+                </Button>
+                <Button Style="{StaticResource PanelTabButtonStyle}"
+                        AutomationProperties.Name="Pinned"
+                        ToolTip="Pinned"
+                        Margin="2,0,0,0"
+                        Tag="{Binding IsPinnedPanelActive}"
+                        Command="{Binding SelectSidePanelCommand}"
+                        CommandParameter="{x:Static vm:SidePanelKind.Pinned}">
+                    <TextBlock Style="{StaticResource IconTextStyle}" FontSize="15" Text="{x:Static icons:LucideIcons.Pin}" />
+                </Button>
+                <Button Style="{StaticResource PanelTabButtonStyle}"
+                        AutomationProperties.Name="History"
+                        ToolTip="History"
+                        Margin="2,0,0,0"
+                        Tag="{Binding IsHistoryPanelActive}"
+                        Command="{Binding SelectSidePanelCommand}"
+                        CommandParameter="{x:Static vm:SidePanelKind.History}">
+                    <TextBlock Style="{StaticResource IconTextStyle}" FontSize="15" Text="{x:Static icons:LucideIcons.History}" />
+                </Button>
+                <Button Style="{StaticResource PanelTabButtonStyle}"
+                        AutomationProperties.Name="Downloads"
+                        ToolTip="Downloads"
+                        Margin="2,0,0,0"
+                        Tag="{Binding IsDownloadsPanelActive}"
+                        Command="{Binding SelectSidePanelCommand}"
+                        CommandParameter="{x:Static vm:SidePanelKind.Downloads}">
+                    <TextBlock Style="{StaticResource IconTextStyle}" FontSize="15" Text="{x:Static icons:LucideIcons.Download}" />
+                </Button>
+                <Button Style="{StaticResource PanelTabButtonStyle}"
+                        AutomationProperties.Name="What's playing"
+                        ToolTip="What's playing"
+                        Margin="2,0,0,0"
+                        Tag="{Binding IsPlayingPanelActive}"
+                        Command="{Binding SelectSidePanelCommand}"
+                        CommandParameter="{x:Static vm:SidePanelKind.Playing}">
+                    <TextBlock Style="{StaticResource IconTextStyle}" FontSize="15" Text="{x:Static icons:LucideIcons.AudioLines}" />
+                </Button>
+            </StackPanel>
+
+            <!-- Bookmarks -->
+            <Grid Grid.Row="2" Visibility="{Binding IsBookmarksPanelActive, Converter={StaticResource BoolToVisibilityConverter}}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="10,0,10,6">
+                    <Button Style="{StaticResource IconButtonStyle}"
+                            Width="28" Height="28"
+                            AutomationProperties.Name="New bookmark folder"
+                            ToolTip="New bookmark folder"
+                            Click="OnAddBookmarkFolderClick">
+                        <TextBlock Style="{StaticResource IconTextStyle}" FontSize="14" Text="{x:Static icons:LucideIcons.FolderPlus}" />
+                    </Button>
+                    <Button Style="{StaticResource IconButtonStyle}"
+                            Width="28" Height="28"
+                            Margin="2,0,0,0"
+                            AutomationProperties.Name="Add bookmark"
+                            ToolTip="Add bookmark"
+                            Click="OnAddBookmarkClick">
+                        <TextBlock Style="{StaticResource IconTextStyle}" FontSize="14" Text="{x:Static icons:LucideIcons.BookmarkPlus}" />
+                    </Button>
+                    <Button Style="{StaticResource IconButtonStyle}"
+                            Width="28" Height="28"
+                            Margin="2,0,0,0"
+                            AutomationProperties.Name="Bookmark current page"
+                            ToolTip="Bookmark current page"
+                            Click="OnBookmarkCurrentPageClick">
+                        <TextBlock Style="{StaticResource IconTextStyle}" FontSize="14" Text="{x:Static icons:LucideIcons.Plus}" />
+                    </Button>
+                </StackPanel>
+
+                <Grid Grid.Row="1">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="6,0,4,8">
+                        <ItemsControl ItemsSource="{Binding BookmarkRows}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Style="{StaticResource PanelRowButtonStyle}"
+                                            Command="{Binding DataContext.OpenBookmarkCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding}"
+                                            ContextMenuOpening="OnBookmarkRowContextMenuOpening"
+                                            ToolTip="{Binding Url}">
+                                        <Grid Margin="{Binding IndentMargin}">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="18" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="{x:Type TextBlock}" BasedOn="{StaticResource IconTextStyle}">
+                                                        <Setter Property="FontSize" Value="13" />
+                                                        <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+                                                        <Setter Property="Text" Value="{x:Static icons:LucideIcons.Bookmark}" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsFolder}" Value="True">
+                                                                <Setter Property="Text" Value="{x:Static icons:LucideIcons.FolderClosed}" />
+                                                            </DataTrigger>
+                                                            <MultiDataTrigger>
+                                                                <MultiDataTrigger.Conditions>
+                                                                    <Condition Binding="{Binding IsFolder}" Value="True" />
+                                                                    <Condition Binding="{Binding IsExpanded}" Value="True" />
+                                                                </MultiDataTrigger.Conditions>
+                                                                <Setter Property="Text" Value="{x:Static icons:LucideIcons.FolderOpen}" />
+                                                            </MultiDataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                            <StackPanel Grid.Column="1" Margin="8,0,0,0">
+                                                <TextBlock Text="{Binding Title}"
+                                                           FontSize="12.5"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           TextWrapping="NoWrap" />
+                                                <TextBlock Text="{Binding Url}"
+                                                           Style="{StaticResource CaptionTextStyle}"
+                                                           FontSize="10.5"
+                                                           Margin="0,1,0,0"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           TextWrapping="NoWrap"
+                                                           Visibility="{Binding IsFolder, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=invert}" />
+                                            </StackPanel>
+                                        </Grid>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                    <TextBlock Text="No bookmarks yet"
+                               FontSize="12"
+                               Foreground="{DynamicResource TextTertiaryBrush}"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Top"
+                               Margin="0,18,0,0"
+                               Visibility="{Binding BookmarkRows.Count, Converter={StaticResource CountToVisibilityConverter}, ConverterParameter=invert}" />
+                </Grid>
+            </Grid>
+
+            <!-- Pinned -->
+            <Grid Grid.Row="2" Visibility="{Binding IsPinnedPanelActive, Converter={StaticResource BoolToVisibilityConverter}}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="10,0,10,6">
+                    <Button Style="{StaticResource IconButtonStyle}"
+                            Width="28" Height="28"
+                            AutomationProperties.Name="Pin link"
+                            ToolTip="Pin link"
+                            Click="OnAddPinLinkClick">
+                        <TextBlock Style="{StaticResource IconTextStyle}" FontSize="14" Text="{x:Static icons:LucideIcons.Link}" />
+                    </Button>
+                    <Button Style="{StaticResource IconButtonStyle}"
+                            Width="28" Height="28"
+                            Margin="2,0,0,0"
+                            AutomationProperties.Name="Pin folder"
+                            ToolTip="Pin folder"
+                            Click="OnAddPinFolderClick">
+                        <TextBlock Style="{StaticResource IconTextStyle}" FontSize="14" Text="{x:Static icons:LucideIcons.FolderPlus}" />
+                    </Button>
+                    <Button Style="{StaticResource IconButtonStyle}"
+                            Width="28" Height="28"
+                            Margin="2,0,0,0"
+                            AutomationProperties.Name="Pin live feed"
+                            ToolTip="Pin live feed"
+                            Click="OnAddPinLiveFeedClick">
+                        <TextBlock Style="{StaticResource IconTextStyle}" FontSize="14" Text="{x:Static icons:LucideIcons.Rss}" />
+                    </Button>
+                    <Button Style="{StaticResource IconButtonStyle}"
+                            Width="28" Height="28"
+                            Margin="2,0,0,0"
+                            AutomationProperties.Name="Pin current page"
+                            ToolTip="Pin current page"
+                            Click="OnPinCurrentPageClick">
+                        <TextBlock Style="{StaticResource IconTextStyle}" FontSize="14" Text="{x:Static icons:LucideIcons.Pin}" />
+                    </Button>
+                    <Button Style="{StaticResource IconButtonStyle}"
+                            Width="28" Height="28"
+                            Margin="2,0,0,0"
+                            AutomationProperties.Name="Refresh feeds"
+                            ToolTip="Refresh feeds"
+                            Click="OnRefreshFeedsClick">
+                        <TextBlock Style="{StaticResource IconTextStyle}" FontSize="14" Text="{x:Static icons:LucideIcons.RefreshCw}" />
+                    </Button>
+                </StackPanel>
+
+                <Grid Grid.Row="1">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="6,0,4,8">
+                        <ItemsControl ItemsSource="{Binding PinRows}">
+                            <ItemsControl.Resources>
+                                <DataTemplate DataType="{x:Type vm:PinRowViewModel}">
+                                    <Button Style="{StaticResource SelectablePanelRowButtonStyle}"
+                                            Command="{Binding DataContext.ActivatePinRowCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding}"
+                                            ContextMenuOpening="OnPinRowContextMenuOpening"
+                                            ToolTip="{Binding Url}">
+                                        <Grid Margin="{Binding IndentMargin}">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="16" />
+                                                <ColumnDefinition Width="18" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+
+                                            <TextBlock Grid.Column="0"
+                                                       Visibility="{Binding IsContainer, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="{x:Type TextBlock}" BasedOn="{StaticResource IconTextStyle}">
+                                                        <Setter Property="FontSize" Value="12" />
+                                                        <Setter Property="Foreground" Value="{DynamicResource TextTertiaryBrush}" />
+                                                        <Setter Property="Text" Value="{x:Static icons:LucideIcons.ChevronRight}" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsExpanded}" Value="True">
+                                                                <Setter Property="Text" Value="{x:Static icons:LucideIcons.ChevronDown}" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+
+                                            <TextBlock Grid.Column="1">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="{x:Type TextBlock}" BasedOn="{StaticResource IconTextStyle}">
+                                                        <Setter Property="FontSize" Value="13" />
+                                                        <Setter Property="HorizontalAlignment" Value="Left" />
+                                                        <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+                                                        <Setter Property="Text" Value="{x:Static icons:LucideIcons.Link}" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsFolder}" Value="True">
+                                                                <Setter Property="Text" Value="{x:Static icons:LucideIcons.FolderClosed}" />
+                                                            </DataTrigger>
+                                                            <MultiDataTrigger>
+                                                                <MultiDataTrigger.Conditions>
+                                                                    <Condition Binding="{Binding IsFolder}" Value="True" />
+                                                                    <Condition Binding="{Binding IsExpanded}" Value="True" />
+                                                                </MultiDataTrigger.Conditions>
+                                                                <Setter Property="Text" Value="{x:Static icons:LucideIcons.FolderOpen}" />
+                                                            </MultiDataTrigger>
+                                                            <DataTrigger Binding="{Binding IsLiveFeed}" Value="True">
+                                                                <Setter Property="Text" Value="{x:Static icons:LucideIcons.Rss}" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+
+                                            <TextBlock Grid.Column="2"
+                                                       Text="{Binding Title}"
+                                                       FontSize="12.5"
+                                                       Margin="6,0,6,0"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       TextWrapping="NoWrap"
+                                                       VerticalAlignment="Center" />
+
+                                            <Border Grid.Column="3"
+                                                    Style="{StaticResource BadgeBorderStyle}"
+                                                    Visibility="{Binding HasUnread, Converter={StaticResource BoolToVisibilityConverter}}">
+                                                <TextBlock Text="{Binding UnreadCount}"
+                                                           FontSize="9.5"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource AccentForegroundBrush}"
+                                                           HorizontalAlignment="Center"
+                                                           VerticalAlignment="Center" />
+                                            </Border>
+                                        </Grid>
+                                    </Button>
+                                </DataTemplate>
+
+                                <DataTemplate DataType="{x:Type vm:LiveEntryRowViewModel}">
+                                    <Button Style="{StaticResource PanelRowButtonStyle}"
+                                            Command="{Binding DataContext.OpenLiveEntryCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding}"
+                                            ToolTip="{Binding Url}">
+                                        <StackPanel Margin="{Binding IndentMargin}">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="{Binding Title}"
+                                                           FontSize="12"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           TextWrapping="NoWrap" />
+                                                <Border Grid.Column="1"
+                                                        Width="7"
+                                                        Height="7"
+                                                        CornerRadius="4"
+                                                        Background="{DynamicResource AccentBrush}"
+                                                        Margin="6,0,0,0"
+                                                        VerticalAlignment="Center"
+                                                        Visibility="{Binding IsUnread, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                            </Grid>
+                                            <TextBlock Text="{Binding PublishedLabel}"
+                                                       Style="{StaticResource CaptionTextStyle}"
+                                                       FontSize="10.5"
+                                                       Margin="0,1,0,0" />
+                                        </StackPanel>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.Resources>
+                        </ItemsControl>
+                    </ScrollViewer>
+                    <TextBlock Text="No pinned items"
+                               FontSize="12"
+                               Foreground="{DynamicResource TextTertiaryBrush}"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Top"
+                               Margin="0,18,0,0"
+                               Visibility="{Binding PinRows.Count, Converter={StaticResource CountToVisibilityConverter}, ConverterParameter=invert}" />
+                </Grid>
+            </Grid>
+
+            <!-- History -->
+            <Grid Grid.Row="2" Visibility="{Binding IsHistoryPanelActive, Converter={StaticResource BoolToVisibilityConverter}}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <Grid Grid.Row="0" Margin="12,0,12,8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBox Grid.Column="0"
+                             AutomationProperties.Name="Search history"
+                             Style="{StaticResource SettingsTextBoxStyle}"
+                             Height="32"
+                             Padding="10,0"
+                             FontSize="12.5"
+                             Text="{Binding HistorySearchQuery, UpdateSourceTrigger=PropertyChanged}" />
+                    <Button Grid.Column="1"
+                            Style="{StaticResource IconButtonStyle}"
+                            Width="30" Height="30"
+                            Margin="4,0,0,0"
+                            AutomationProperties.Name="Clear history"
+                            ToolTip="Clear history"
+                            Click="OnClearHistoryClick">
+                        <TextBlock Style="{StaticResource IconTextStyle}" FontSize="14" Text="{x:Static icons:LucideIcons.Trash2}" />
+                    </Button>
+                </Grid>
+
+                <Grid Grid.Row="1">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="6,0,4,8">
+                        <ItemsControl ItemsSource="{Binding HistoryItems}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Style="{StaticResource PanelRowButtonStyle}"
+                                            Command="{Binding DataContext.OpenHistoryItemCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding}"
+                                            ToolTip="{Binding Url}">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Title}"
+                                                       FontSize="12.5"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       TextWrapping="NoWrap" />
+                                            <StackPanel Orientation="Horizontal" Margin="0,1,0,0">
+                                                <TextBlock Text="{Binding Host}"
+                                                           Style="{StaticResource CaptionTextStyle}"
+                                                           FontSize="10.5"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           TextWrapping="NoWrap" />
+                                                <TextBlock Text="{Binding TimeLabel}"
+                                                           Style="{StaticResource CaptionTextStyle}"
+                                                           FontSize="10.5"
+                                                           Foreground="{DynamicResource TextTertiaryBrush}"
+                                                           Margin="8,0,0,0" />
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                    <TextBlock Text="No history"
+                               FontSize="12"
+                               Foreground="{DynamicResource TextTertiaryBrush}"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Top"
+                               Margin="0,18,0,0"
+                               Visibility="{Binding HistoryItems.Count, Converter={StaticResource CountToVisibilityConverter}, ConverterParameter=invert}" />
+                </Grid>
+            </Grid>
+
+            <!-- Downloads -->
+            <Grid Grid.Row="2" Visibility="{Binding IsDownloadsPanelActive, Converter={StaticResource BoolToVisibilityConverter}}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="12,0,12,8">
+                    <Button Style="{StaticResource GhostButtonStyle}"
+                            Height="28"
+                            Padding="8,0"
+                            FontSize="12"
+                            Command="{Binding ClearFinishedDownloadsCommand}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource IconTextStyle}" FontSize="13" Text="{x:Static icons:LucideIcons.Trash2}" Margin="0,0,7,0" />
+                            <TextBlock Text="Clear finished" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+
+                <Grid Grid.Row="1">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="8,0,8,8">
+                        <ItemsControl ItemsSource="{Binding Downloads}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Padding="8,7" CornerRadius="7">
+                                        <StackPanel>
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="{Binding FileName}"
+                                                           FontSize="12.5"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           TextWrapping="NoWrap" />
+                                                <TextBlock Grid.Column="1"
+                                                           Text="{Binding StateLabel}"
+                                                           Style="{StaticResource CaptionTextStyle}"
+                                                           FontSize="10.5"
+                                                           Margin="8,0,0,0" />
+                                            </Grid>
+                                            <TextBlock Text="{Binding SizeLabel}"
+                                                       Style="{StaticResource CaptionTextStyle}"
+                                                       FontSize="10.5"
+                                                       Foreground="{DynamicResource TextTertiaryBrush}"
+                                                       Margin="0,2,0,0"
+                                                       Visibility="{Binding SizeLabel, Converter={StaticResource EmptyStringToVisibilityConverter}}" />
+                                            <ProgressBar Style="{StaticResource ThinProgressBarStyle}"
+                                                         Value="{Binding ProgressPercent, Mode=OneWay}"
+                                                         Maximum="100"
+                                                         Margin="0,7,0,0"
+                                                         Visibility="{Binding IsActive, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                            <StackPanel Orientation="Horizontal" Margin="0,5,0,0">
+                                                <Button Style="{StaticResource GhostButtonStyle}"
+                                                        Height="26"
+                                                        Padding="8,0"
+                                                        FontSize="11.5"
+                                                        Content="Open"
+                                                        Command="{Binding DataContext.OpenDownloadCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                        CommandParameter="{Binding}"
+                                                        Visibility="{Binding CanOpen, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                                <Button Style="{StaticResource GhostButtonStyle}"
+                                                        Height="26"
+                                                        Padding="8,0"
+                                                        FontSize="11.5"
+                                                        Content="Cancel"
+                                                        Command="{Binding DataContext.CancelDownloadCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                        CommandParameter="{Binding}"
+                                                        Visibility="{Binding CanCancel, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                                <Button Style="{StaticResource GhostButtonStyle}"
+                                                        Height="26"
+                                                        Padding="8,0"
+                                                        FontSize="11.5"
+                                                        Content="Remove"
+                                                        Command="{Binding DataContext.RemoveDownloadCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                        CommandParameter="{Binding}" />
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                    <TextBlock Text="No downloads"
+                               FontSize="12"
+                               Foreground="{DynamicResource TextTertiaryBrush}"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Top"
+                               Margin="0,18,0,0"
+                               Visibility="{Binding Downloads.Count, Converter={StaticResource CountToVisibilityConverter}, ConverterParameter=invert}" />
+                </Grid>
+            </Grid>
+
+            <!-- What's playing -->
+            <Grid Grid.Row="2" Visibility="{Binding IsPlayingPanelActive, Converter={StaticResource BoolToVisibilityConverter}}">
+                <Grid>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="8,2,8,8">
+                        <ItemsControl ItemsSource="{Binding PlayingItems}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Padding="6,6" CornerRadius="7">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="18" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0"
+                                                       Style="{StaticResource IconTextStyle}"
+                                                       FontSize="14"
+                                                       Foreground="{DynamicResource TextSecondaryBrush}"
+                                                       Text="{x:Static icons:LucideIcons.AudioLines}" />
+                                            <StackPanel Grid.Column="1" Margin="8,0,8,0">
+                                                <TextBlock Text="{Binding MediaDisplayTitle}"
+                                                           FontSize="12.5"
+                                                           FontWeight="SemiBold"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           TextWrapping="NoWrap" />
+                                                <TextBlock Text="{Binding MediaDisplayArtist}"
+                                                           Style="{StaticResource CaptionTextStyle}"
+                                                           FontSize="10.5"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           TextWrapping="NoWrap" />
+                                            </StackPanel>
+                                            <Button Grid.Column="2"
+                                                    Style="{StaticResource IconButtonStyle}"
+                                                    Width="28" Height="28"
+                                                    AutomationProperties.Name="Play or pause"
+                                                    ToolTip="Play or pause"
+                                                    Command="{Binding DataContext.ToggleMediaPlaybackCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding}">
+                                                <TextBlock>
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="{x:Type TextBlock}" BasedOn="{StaticResource IconTextStyle}">
+                                                            <Setter Property="FontSize" Value="14" />
+                                                            <Setter Property="Text" Value="{x:Static icons:LucideIcons.CirclePlay}" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsMediaPlaying}" Value="True">
+                                                                    <Setter Property="Text" Value="{x:Static icons:LucideIcons.CirclePause}" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                            </Button>
+                                            <Button Grid.Column="3"
+                                                    Style="{StaticResource IconButtonStyle}"
+                                                    Width="28" Height="28"
+                                                    AutomationProperties.Name="Go to tab"
+                                                    ToolTip="Go to tab"
+                                                    Command="{Binding DataContext.FocusPlayingTabCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding}">
+                                                <TextBlock Style="{StaticResource IconTextStyle}" FontSize="14" Text="{x:Static icons:LucideIcons.ArrowUpRight}" />
+                                            </Button>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                    <TextBlock Text="Nothing playing"
+                               FontSize="12"
+                               Foreground="{DynamicResource TextTertiaryBrush}"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Top"
+                               Margin="0,18,0,0"
+                               Visibility="{Binding HasPlayingItems, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=invert}" />
+                </Grid>
+            </Grid>
+        </Grid>
+    </Border>
+</UserControl>

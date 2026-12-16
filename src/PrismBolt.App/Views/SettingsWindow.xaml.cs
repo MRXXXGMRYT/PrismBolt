@@ -11,6 +11,7 @@ public partial class SettingsWindow : Window
     private readonly SettingsViewModel _vm;
     private readonly ThemeService _theme;
     private readonly SettingsService _settings;
+    private readonly MainViewModel _main;
 
     private AppliedBackdrop _backdrop = AppliedBackdrop.None;
     private bool _sourceInitialized;
@@ -19,13 +20,15 @@ public partial class SettingsWindow : Window
     public SettingsWindow(
         SettingsViewModel vm,
         ThemeService theme,
-        SettingsService settings)
+        SettingsService settings,
+        MainViewModel main)
     {
         InitializeComponent();
 
         _vm = vm;
         _theme = theme;
         _settings = settings;
+        _main = main;
 
         DataContext = _vm;
 
@@ -109,6 +112,15 @@ public partial class SettingsWindow : Window
     }
 
     private void OnCloseClick(object sender, RoutedEventArgs e) => _vm.CancelCommand.Execute(null);
+
+    private void OnImportClick(object sender, RoutedEventArgs e)
+    {
+        var window = new ImportWindow(_main, _theme, _settings)
+        {
+            Owner = IsVisible ? this : null,
+        };
+        window.ShowDialog();
+    }
 
     private void OnClosed(object? sender, EventArgs e)
     {

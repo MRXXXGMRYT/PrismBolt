@@ -12,7 +12,6 @@ using PrismBolt.App.Icons;
 using PrismBolt.App.Services;
 using PrismBolt.Core.Models;
 using PrismBolt.Core.Services;
-using PrismBolt.Data;
 
 namespace PrismBolt.App.ViewModels;
 
@@ -20,30 +19,45 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 {
     private readonly SettingsService _settings;
     private readonly ThemeService _theme;
-    private readonly HistoryRepository _history;
-    private readonly ClosedTabRepository _closedTabs;
+    private readonly ProfileService _profiles;
+    private readonly ProfileDataService _data;
     private readonly WebViewEnvironmentService _environments;
     private readonly FaviconCacheService _favicons;
+    private readonly LiveFeedService _liveFeeds;
+    private readonly PowerKeepAwakeService _power;
     private readonly FileLogger _log;
     private readonly DispatcherTimer _clockTimer;
+    private readonly DispatcherTimer _maintenanceTimer;
+    private readonly ObservableCollection<TabViewModel> _fallbackTabs = new();
+    private readonly ObservableCollection<object> _fallbackStrip = new();
 
     private CancellationTokenSource? _homeRefreshCts;
+    private Task _readyTask = Task.CompletedTask;
     private bool _initialized;
     private bool _disposed;
     private bool _lastTrackingEnabled;
+    private bool _swappingSplit;
+    private string _profileId = string.Empty;
 
-    public ObservableCollection<TabViewModel> Tabs { get; } = new();
-
+    public ObservableCollection<TabViewModel> AllTabs { get; } = new();
+    public ObservableCollection<TabViewModel> Tabs => _current?.Tabs ?? _fallbackTabs;
+    public ObservableCollection<object> TabStripItems => _current?.StripItems ?? _fallbackStrip;
     public ObservableCollection<HomeSiteViewModel> RecentSites { get; } = new();
-
     public ObservableCollection<HomeSiteViewModel> FrequentSites { get; } = new();
 
     public event EventHandler? FocusAddressRequested;
-
     public event EventHandler? SettingsRequested;
+    public event EventHandler? FindRequested;
+    public event EventHandler? ProfileChanged;
 
     [ObservableProperty]
     private TabViewModel? _activeTab;
+
+    [ObservableProperty]
+    private TabViewModel? _splitTab;
+
+    [ObservableProperty]
+    private SidePanelKind _activeSidePanel;
 
     [ObservableProperty]
     private string _addressText = string.Empty;
@@ -105,42 +119,65 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private string _searchPlaceholder = "Search Google or type a URL";
 
+    [ObservableProperty]
+    private bool _isFindVisible;
+
+    [ObservableProperty]
+    private string _findQuery = string.Empty;
+
+    [ObservableProperty]
+    private string _findMatchText = string.Empty;
+
+    [ObservableProperty]
+    private bool _findCaseSensitive;
+
     public bool IsSidePlacement => TabLayout == TabPlacement.Side;
-
-    public bool ShowRecentSection => ShowRecentlyVisited && RecentSites.Count > 0;
-
-    public bool ShowFrequentSection => ShowFrequentlyVisited && FrequentSites.Count > 0;
-
     public bool IsTopPlacement => TabLayout == TabPlacement.Top;
-
-    public string TabPlacementLabel => IsSidePlacement ? "Move tabs to top" : "Move tabs to side";
-
     public bool IsSidebarVisible => IsSidePlacement && !IsSidebarCollapsed;
-
     public bool ShowSidebarExpandButton => IsSidePlacement && IsSidebarCollapsed;
+    public string TabPlacementLabel => IsSidePlacement ? "Move tabs to top" : "Move tabs to side";
+    public bool ShowRecentSection => ShowRecentlyVisited && RecentSites.Count > 0 && ActiveTab?.IsPrivate != true;
+    public bool ShowFrequentSection => ShowFrequentlyVisited && FrequentSites.Count > 0 && ActiveTab?.IsPrivate != true;
+    public bool CanBookmark => ActiveTab?.CanBookmark == true;
+    public bool IsActiveBookmarked => ActiveTab?.IsBookmarked == true;
+    public bool IsActiveKeepAwake => ActiveTab?.IsKeepAwake == true;
+    public bool IsActivePrivate => ActiveTab?.IsPrivate == true;
+    public bool IsActivePlayingMedia => ActiveTab?.IsPlayingMedia == true;
+    public bool IsActiveSleeping => ActiveTab?.IsSleeping == true;
+    public bool IsSplitActive => SplitTab is not null;
+    public bool IsSidePanelOpen => ActiveSidePanel != SidePanelKind.None;
+    public bool IsBookmarksPanelActive => ActiveSidePanel == SidePanelKind.Bookmarks;
+    public bool IsPinnedPanelActive => ActiveSidePanel == SidePanelKind.Pinned;
+    public bool IsHistoryPanelActive => ActiveSidePanel == SidePanelKind.History;
+    public bool IsDownloadsPanelActive => ActiveSidePanel == SidePanelKind.Downloads;
+    public bool IsPlayingPanelActive => ActiveSidePanel == SidePanelKind.Playing;
+    public bool CanSplit => ActiveTab is { IsHomeVisible: false } && GetSplitCandidates().Count > 0;
 
     public MainViewModel(
         SettingsService settings,
         ThemeService theme,
-        HistoryRepository history,
-        ClosedTabRepository closedTabs,
+        ProfileService profiles,
+        ProfileDataService data,
         WebViewEnvironmentService environments,
         FaviconCacheService favicons,
+        LiveFeedService liveFeeds,
+        PowerKeepAwakeService power,
         FileLogger log)
     {
         _settings = settings;
         _theme = theme;
-        _history = history;
-        _closedTabs = closedTabs;
+        _profiles = profiles;
+        _data = data;
         _environments = environments;
         _favicons = favicons;
+        _liveFeeds = liveFeeds;
+        _power = power;
         _log = log;
 
-        _clockTimer = new DispatcherTimer(DispatcherPriority.Background)
-        {
-            Interval = TimeSpan.FromSeconds(10),
-        };
+        _clockTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(10) };
         _clockTimer.Tick += (_, _) => UpdateClock();
+        _maintenanceTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(30) };
+        _maintenanceTimer.Tick += (_, _) => _ = RunMaintenanceAsync();
     }
 
     public void Initialize()
@@ -151,14 +188,28 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
 
         _initialized = true;
-
         UpdateClock();
         _clockTimer.Start();
+        _maintenanceTimer.Start();
         _lastTrackingEnabled = _settings.Current.Privacy.PreventCrossSiteTracking;
+        _profileId = _profiles.ActiveProfileId;
         ApplySettingsToState(_settings.Current);
         _settings.Changed += OnSettingsChanged;
+        _data.ProfileSwitched += OnProfileSwitched;
+        _data.DataImported += OnDataImported;
+        _readyTask = InitializeProfileDataAsync();
+    }
 
-        ScheduleHomeRefresh();
+    public Task EnsureReadyAsync() => _readyTask;
+
+    partial void OnActiveSidePanelChanged(SidePanelKind value)
+    {
+        OnPropertyChanged(nameof(IsSidePanelOpen));
+        OnPropertyChanged(nameof(IsBookmarksPanelActive));
+        OnPropertyChanged(nameof(IsPinnedPanelActive));
+        OnPropertyChanged(nameof(IsHistoryPanelActive));
+        OnPropertyChanged(nameof(IsDownloadsPanelActive));
+        OnPropertyChanged(nameof(IsPlayingPanelActive));
     }
 
     partial void OnActiveTabChanged(TabViewModel? oldValue, TabViewModel? newValue)
@@ -173,12 +224,60 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             newValue.PropertyChanged += OnActiveTabPropertyChanged;
         }
 
-        foreach (var tab in Tabs)
+        if (_swappingSplit)
         {
-            tab.IsActive = ReferenceEquals(tab, newValue);
+            return;
         }
 
+        if (_current is not null)
+        {
+            _current.ActiveTab = newValue;
+        }
+
+        if (oldValue is not null && IsFindVisible)
+        {
+            _ = oldValue.Session?.ClearFindAsync();
+        }
+
+        // The sleep timer measures inactivity, which starts when the tab loses
+        // activation, not when it was last activated. Without this, a tab that
+        // stayed active for a long time could sleep on the next maintenance tick.
+        if (oldValue is not null)
+        {
+            oldValue.LastActiveAt = DateTimeOffset.UtcNow;
+        }
+
+        if (newValue is not null)
+        {
+            newValue.LastActiveAt = DateTimeOffset.UtcNow;
+            if (newValue.IsSleeping)
+            {
+                newValue.Session?.Resume();
+            }
+        }
+
+        if (newValue is null || newValue.IsHomeVisible)
+        {
+            ExitSplitInternal();
+            if (IsFindVisible)
+            {
+                CloseFindCore(clearSelection: true);
+            }
+        }
+
+        UpdatePaneVisibility();
         UpdateActiveDerived();
+        OnPropertyChanged(nameof(ShowRecentSection));
+        OnPropertyChanged(nameof(ShowFrequentSection));
+
+        if (newValue is not null)
+        {
+            _ = SyncTabStateAsync(newValue);
+            if (IsFindVisible && !newValue.IsHomeVisible)
+            {
+                _ = RunFindAsync();
+            }
+        }
     }
 
     partial void OnIsAddressBarFocusedChanged(bool value)
@@ -218,8 +317,43 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             case nameof(TabViewModel.CanGoForward):
             case nameof(TabViewModel.IsLoading):
                 UpdateActiveDerived();
+                if (e.PropertyName == nameof(TabViewModel.IsHomeVisible) && ActiveTab?.IsHomeVisible == true)
+                {
+                    ExitSplitInternal();
+                    if (IsFindVisible)
+                    {
+                        CloseFindCore(clearSelection: true);
+                    }
+
+                    OnPropertyChanged(nameof(ShowRecentSection));
+                    OnPropertyChanged(nameof(ShowFrequentSection));
+                }
+
+                break;
+            case nameof(TabViewModel.IsBookmarked):
+            case nameof(TabViewModel.IsKeepAwake):
+            case nameof(TabViewModel.IsSleeping):
+            case nameof(TabViewModel.HasMedia):
+            case nameof(TabViewModel.IsMediaPlaying):
+            case nameof(TabViewModel.Title):
+            case nameof(TabViewModel.ErrorMessage):
+                RaiseActiveFlags();
                 break;
         }
+    }
+
+    private void RaiseActiveFlags()
+    {
+        OnPropertyChanged(nameof(CanBookmark));
+        OnPropertyChanged(nameof(IsActiveBookmarked));
+        OnPropertyChanged(nameof(IsActiveKeepAwake));
+        OnPropertyChanged(nameof(IsActivePrivate));
+        OnPropertyChanged(nameof(IsActivePlayingMedia));
+        OnPropertyChanged(nameof(IsActiveSleeping));
+        OnPropertyChanged(nameof(CanSplit));
+        OnPropertyChanged(nameof(CanKeepAwake));
+        OnPropertyChanged(nameof(ShowRecentSection));
+        OnPropertyChanged(nameof(ShowFrequentSection));
     }
 
     private void UpdateActiveDerived()
@@ -240,6 +374,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         AddressIcon = url.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
             ? LucideIcons.Lock
             : tab is null || tab.IsHomeVisible ? LucideIcons.Search : LucideIcons.Globe;
+        RaiseActiveFlags();
     }
 
     private void UpdateClock()
@@ -254,15 +389,15 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         TabLayout = settings.Layout.TabPlacement;
         SidebarWidth = settings.Layout.SidebarWidth;
         IsSidebarCollapsed = settings.Layout.SidebarCollapsed;
-
         ShowHomeSearch = settings.Home.ShowSearch;
         ShowHomeClock = settings.Home.ShowClock;
         ShowRecentlyVisited = settings.Home.ShowRecentlyVisited;
         ShowFrequentlyVisited = settings.Home.ShowFrequentlyVisited;
         HomeWallpaperBrush = CreateWallpaperBrush(settings.Home);
-
         var engine = SearchEngineCatalog.Resolve(settings.Search);
         SearchPlaceholder = $"Search {engine.Name} or type a URL";
+        OnPropertyChanged(nameof(ShowRecentSection));
+        OnPropertyChanged(nameof(ShowFrequentSection));
     }
 
     private Brush CreateWallpaperBrush(HomeSettings home)
@@ -302,8 +437,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         {
             _theme.Apply(settings);
             ApplySettingsToState(settings);
-
-            foreach (var tab in Tabs)
+            foreach (var tab in AllTabs.ToList())
             {
                 if (tab.Session is not null)
                 {
@@ -327,42 +461,114 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     // ----- Tabs -----
 
-    public TabViewModel CreateTab(NavigationTarget? target = null, int? insertIndex = null, bool activate = true)
+    public TabViewModel CreateTab(
+        NavigationTarget? target = null,
+        int? insertIndex = null,
+        bool activate = true,
+        bool isPrivate = false,
+        string? spaceId = null)
     {
-        var tab = new TabViewModel(this)
+        var runtime = ResolveRuntime(spaceId) ?? _current;
+        if (runtime is null)
         {
+            return new TabViewModel(this, isPrivate);
+        }
+
+        var tab = new TabViewModel(this, isPrivate)
+        {
+            SpaceId = runtime.SpaceId,
             InitialTarget = target,
+            LastActiveAt = DateTimeOffset.UtcNow,
         };
 
-        var index = insertIndex.HasValue ? TabNumbering.ReinsertIndex(insertIndex.Value, Tabs.Count) : Tabs.Count;
-        Tabs.Insert(index, tab);
-        RenumberTabs();
+        var index = insertIndex.HasValue
+            ? TabNumbering.ReinsertIndex(insertIndex.Value, runtime.Tabs.Count)
+            : runtime.Tabs.Count;
+        runtime.Tabs.Insert(index, tab);
+        AllTabs.Add(tab);
 
-        if (activate)
+        if (activate && ReferenceEquals(runtime, _current))
         {
+            runtime.ActiveTab = tab;
+            BuildStrip(runtime);
+            RenumberTabs(runtime);
             ActivateTab(tab);
+        }
+        else
+        {
+            if (activate)
+            {
+                runtime.ActiveTab = tab;
+            }
+
+            if (ReferenceEquals(runtime, _current))
+            {
+                BuildStrip(runtime);
+                RenumberTabs(runtime);
+                UpdatePaneVisibility();
+                OnPropertyChanged(nameof(CanSplit));
+            }
         }
 
         return tab;
     }
 
-    private void RenumberTabs()
+    public void CreateNewTab()
     {
-        var numbers = TabNumbering.Compute(Tabs.Select(t => t.Id).ToList());
-        foreach (var tab in Tabs)
-        {
-            tab.Number = numbers[tab.Id];
-        }
+        CreateTab();
+        FocusAddressRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    public void CreateNewPrivateTab()
+    {
+        CreateTab(activate: true, isPrivate: true);
+        FocusAddressRequested?.Invoke(this, EventArgs.Empty);
     }
 
     public void ActivateTab(TabViewModel? tab)
     {
-        if (tab is null || !Tabs.Contains(tab))
+        if (tab is null)
         {
             return;
         }
 
+        var runtime = FindRuntime(tab);
+        if (runtime is null)
+        {
+            return;
+        }
+
+        if (!ReferenceEquals(runtime, _current))
+        {
+            return;
+        }
+
+        if (tab.GroupId is long groupId)
+        {
+            var group = runtime.Groups.FirstOrDefault(g => g.Id == groupId);
+            if (group is { Collapsed: true })
+            {
+                group.Collapsed = false;
+                group.Info.Collapsed = false;
+                _ = _data.Groups.UpdateAsync(group.Info);
+                BuildStrip(runtime);
+                RenumberTabs(runtime);
+            }
+        }
+
+        if (ReferenceEquals(tab, runtime.SplitTab))
+        {
+            SwapSplitPanesInternal();
+            return;
+        }
+
+        runtime.ActiveTab = tab;
         ActiveTab = tab;
+        tab.LastActiveAt = DateTimeOffset.UtcNow;
+        if (tab.IsSleeping)
+        {
+            tab.Session?.Resume();
+        }
 
         if (tab.IsHomeVisible && tab.InitialTarget is null)
         {
@@ -374,7 +580,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
     }
 
-    private void CloseTab(TabViewModel? tab)
+    public void RequestCloseTab(TabViewModel tab) => CloseTab(tab);
+
+    public void CloseTab(TabViewModel? tab)
     {
         tab ??= ActiveTab;
         if (tab is null)
@@ -382,13 +590,20 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             return;
         }
 
-        var index = Tabs.IndexOf(tab);
+        var runtime = FindRuntime(tab);
+        if (runtime is null)
+        {
+            return;
+        }
+
+        var index = runtime.Tabs.IndexOf(tab);
         if (index < 0)
         {
             return;
         }
 
-        var wasActive = ReferenceEquals(tab, ActiveTab);
+        var wasActive = ReferenceEquals(runtime.ActiveTab, tab);
+        var wasSplit = ReferenceEquals(runtime.SplitTab, tab);
 
         if (!tab.IsPrivate && !string.IsNullOrWhiteSpace(tab.Url) && !tab.IsHomeVisible)
         {
@@ -397,23 +612,44 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
         tab.Session?.Dispose();
         tab.Session = null;
-        Tabs.RemoveAt(index);
-        RenumberTabs();
+        runtime.Tabs.Remove(tab);
+        AllTabs.Remove(tab);
+
+        if (wasSplit || (wasActive && runtime.SplitTab is not null))
+        {
+            runtime.SplitTab = null;
+            if (ReferenceEquals(runtime, _current))
+            {
+                SplitTab = null;
+            }
+        }
 
         if (wasActive)
         {
-            var next = TabNumbering.NextActiveIndexAfterClose(index, Tabs.Count);
-            if (next.HasValue)
+            var next = TabNumbering.NextActiveIndexAfterClose(index, runtime.Tabs.Count);
+            var nextTab = next.HasValue && next.Value < runtime.Tabs.Count ? runtime.Tabs[next.Value] : null;
+            runtime.ActiveTab = nextTab;
+            if (ReferenceEquals(runtime, _current))
             {
-                ActivateTab(Tabs[next.Value]);
+                ActiveTab = nextTab;
             }
-            else
+        }
+
+        BuildStrip(runtime);
+        RenumberTabs(runtime);
+        if (ReferenceEquals(runtime, _current))
+        {
+            UpdatePaneVisibility();
+            UpdateActiveDerived();
+            RefreshPlayingItems();
+            OnPropertyChanged(nameof(CanSplit));
+            if (ActiveTab is null)
             {
-                ActiveTab = null;
-                UpdateActiveDerived();
                 FocusAddressRequested?.Invoke(this, EventArgs.Empty);
             }
         }
+
+        CleanupPrivateDownloadsIfNeeded();
     }
 
     private async Task PersistClosedTabAsync(TabViewModel tab, int index)
@@ -421,7 +657,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         try
         {
             var title = string.IsNullOrWhiteSpace(tab.Title) ? tab.DisplayTitle : tab.Title;
-            await _closedTabs.PushAsync(tab.Url, title, index);
+            await _data.ClosedTabs.PushAsync(tab.Url, title, index);
         }
         catch (Exception ex)
         {
@@ -433,7 +669,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     {
         try
         {
-            var entry = await _closedTabs.PopLatestAsync();
+            var entry = await _data.ClosedTabs.PopLatestAsync();
             if (entry is null || _disposed)
             {
                 return;
@@ -453,16 +689,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
     }
 
-    public void RequestCloseTab(TabViewModel tab) => CloseTab(tab);
-
-    public void CreateNewTab()
-    {
-        CreateTab();
-        FocusAddressRequested?.Invoke(this, EventArgs.Empty);
-    }
-
     [RelayCommand]
     private void NewTab() => CreateNewTab();
+
+    [RelayCommand]
+    private void NewPrivateTab() => CreateNewPrivateTab();
 
     [RelayCommand]
     private void SelectTab(TabViewModel? tab) => ActivateTab(tab);
@@ -554,12 +785,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void OpenSite(HomeSiteViewModel? site)
     {
-        if (site is null)
+        if (site is not null)
         {
-            return;
+            NavigateInput(site.Url);
         }
-
-        NavigateInput(site.Url);
     }
 
     [RelayCommand]
@@ -586,13 +815,44 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public void OpenUrlInNewTab(string url)
     {
         var target = AddressParser.Parse(url, ResolveEngine());
-        if (target is null)
+        if (target is not null)
+        {
+            CreateTab(target, null, activate: true);
+        }
+    }
+
+    public void OpenUrlInCurrentOrNewTab(string url)
+    {
+        var target = AddressParser.Parse(url, ResolveEngine());
+        if (target is null || Uri.TryCreate(target.Url, UriKind.Absolute, out var uri)
+            && uri.Scheme.Equals("prismbolt", StringComparison.OrdinalIgnoreCase))
         {
             return;
         }
 
-        CreateTab(target, null, activate: true);
+        if (ActiveTab is { } tab)
+        {
+            tab.RequestNavigation(target);
+        }
+        else
+        {
+            CreateTab(target, null, activate: true);
+        }
     }
+
+    public void OpenUrlInCompactOrMain(string url)
+    {
+        if (_settings.Current.Behavior.OpenExternalLinksInCompactWindow)
+        {
+            CompactWindowRequested?.Invoke(this, url);
+        }
+        else
+        {
+            OpenUrlInNewTab(url);
+        }
+    }
+
+    public event EventHandler<string>? CompactWindowRequested;
 
     // ----- Layout -----
 
@@ -640,46 +900,28 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
         switch (action)
         {
-            case "new-tab":
-                NewTab();
-                break;
-            case "close-tab":
-                CloseTab(ActiveTab);
-                break;
-            case "focus-address":
-                FocusAddressRequested?.Invoke(this, EventArgs.Empty);
-                break;
-            case "reopen-tab":
-                ReopenClosedTab();
-                break;
-            case "reload":
-                Reload();
-                break;
-            case "hard-reload":
-                ActiveTab?.Session?.HardReload();
-                break;
-            case "back":
-                GoBack();
-                break;
-            case "forward":
-                GoForward();
-                break;
-            case "next-tab":
-                CycleTab(1);
-                break;
-            case "prev-tab":
-                CycleTab(-1);
-                break;
-            case "settings":
-                OpenSettings();
-                break;
+            case "new-tab": NewTab(); break;
+            case "new-private-tab": NewPrivateTab(); break;
+            case "close-tab": CloseTab(ActiveTab); break;
+            case "focus-address": FocusAddressRequested?.Invoke(this, EventArgs.Empty); break;
+            case "reopen-tab": ReopenClosedTab(); break;
+            case "reload": Reload(); break;
+            case "hard-reload": ActiveTab?.Session?.HardReload(); break;
+            case "back": GoBack(); break;
+            case "forward": GoForward(); break;
+            case "next-tab": CycleTab(1); break;
+            case "prev-tab": CycleTab(-1); break;
+            case "settings": OpenSettings(); break;
             case "toggle-sidebar":
-            case "toggle-placement":
-                ToggleTabPlacement();
-                break;
-            case "devtools":
-                ActiveTab?.Session?.OpenDevTools();
-                break;
+            case "toggle-placement": ToggleTabPlacement(); break;
+            case "devtools": ActiveTab?.Session?.OpenDevTools(); break;
+            case "find": OpenFind(); break;
+            case "find-next": FindNext(); break;
+            case "find-prev": FindPrev(); break;
+            case "find-close": CloseFind(); break;
+            case "downloads": OpenDownloadsPanel(); break;
+            case "history": OpenHistoryPanel(); break;
+            case "bookmark-toggle": ToggleBookmark(); break;
             default:
                 if (action.StartsWith("select-tab:", StringComparison.Ordinal)
                     && int.TryParse(action.AsSpan("select-tab:".Length), NumberStyles.None, CultureInfo.InvariantCulture, out var position))
@@ -693,42 +935,44 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     private void SelectTabByShortcut(int position)
     {
-        if (Tabs.Count == 0)
+        var visible = GetVisibleTabs();
+        if (visible.Count == 0)
         {
             return;
         }
 
         if (position == 9)
         {
-            ActivateTab(Tabs[^1]);
+            ActivateTab(visible[^1]);
             return;
         }
 
-        if (position >= 1 && position <= 8 && position <= Tabs.Count)
+        if (position >= 1 && position <= 8 && position <= visible.Count)
         {
-            ActivateTab(Tabs[position - 1]);
+            ActivateTab(visible[position - 1]);
         }
     }
 
     private void CycleTab(int delta)
     {
-        if (Tabs.Count == 0)
+        var visible = GetVisibleTabs();
+        if (visible.Count == 0)
         {
             return;
         }
 
-        var current = ActiveTab is null ? -1 : Tabs.IndexOf(ActiveTab);
+        var current = ActiveTab is null ? -1 : visible.IndexOf(ActiveTab);
         int next;
         if (current < 0)
         {
-            next = delta >= 0 ? 0 : Tabs.Count - 1;
+            next = delta >= 0 ? 0 : visible.Count - 1;
         }
         else
         {
-            next = ((current + delta) % Tabs.Count + Tabs.Count) % Tabs.Count;
+            next = ((current + delta) % visible.Count + visible.Count) % visible.Count;
         }
 
-        ActivateTab(Tabs[next]);
+        ActivateTab(visible[next]);
     }
 
     // ----- Home surface data -----
@@ -770,8 +1014,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
 
         var home = _settings.Current.Home;
-        var recent = await _history.GetRecentAsync(home.RecentMaxItems, cancellationToken);
-        var frequent = await _history.GetFrequentAsync(home.FrequentMaxItems, cancellationToken);
+        var history = _data.History;
+        var recent = await history.GetRecentAsync(home.RecentMaxItems, cancellationToken);
+        var frequent = await history.GetFrequentAsync(home.FrequentMaxItems, cancellationToken);
         if (cancellationToken.IsCancellationRequested || _disposed)
         {
             return;
@@ -793,6 +1038,77 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(ShowFrequentSection));
     }
 
+    // ----- Maintenance (sleep / idle / keep awake) -----
+
+    private async Task RunMaintenanceAsync()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        var now = DateTimeOffset.UtcNow;
+        var behavior = _settings.Current.Behavior;
+        var idleMinutes = behavior.AutoCloseIdleMinutes;
+        var sleepEnabled = behavior.SleepInactiveTabs;
+
+        foreach (var runtime in _spaceRuntimes.Values.ToList())
+        {
+            foreach (var tab in runtime.Tabs.ToList())
+            {
+                if (_disposed || !runtime.Tabs.Contains(tab))
+                {
+                    continue;
+                }
+
+                var isActive = ReferenceEquals(runtime.ActiveTab, tab);
+                var isSplit = ReferenceEquals(runtime.SplitTab, tab);
+
+                if (idleMinutes > 0)
+                {
+                    var idle = now - tab.LastActiveAt;
+                    if (!isActive && !isSplit && !tab.IsKeepAwake && !tab.IsPinned && !tab.IsPlayingMedia
+                        && idle >= TimeSpan.FromMinutes(idleMinutes))
+                    {
+                        CloseTab(tab);
+                        continue;
+                    }
+                }
+
+                if (sleepEnabled && !isActive && !isSplit && !tab.IsKeepAwake && !tab.IsPlayingMedia
+                    && !tab.IsHomeVisible && !tab.HasError && !tab.IsSleeping && tab.Session is not null
+                    && now - tab.LastActiveAt >= TimeSpan.FromMinutes(5))
+                {
+                    await tab.Session.TrySuspendAsync();
+                }
+            }
+        }
+    }
+
+    public void OnTabKeepAwakeChanged()
+    {
+        UpdatePowerKeepAwake();
+        OnPropertyChanged(nameof(IsActiveKeepAwake));
+    }
+
+    public void OnTabSleepChanged(TabViewModel tab)
+    {
+        OnPropertyChanged(nameof(IsActiveSleeping));
+    }
+
+    public void NotifyTabMediaChanged()
+    {
+        UpdatePowerKeepAwake();
+        RefreshPlayingItems();
+        OnPropertyChanged(nameof(IsActivePlayingMedia));
+    }
+
+    private void UpdatePowerKeepAwake()
+    {
+        var anyPlaying = AllTabs.Any(t => t.IsKeepAwake && t.IsPlayingMedia);
+        _power.SetKeepAwake(anyPlaying);
+    }
+
     public void Dispose()
     {
         if (_disposed)
@@ -802,7 +1118,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
         _disposed = true;
         _clockTimer.Stop();
+        _maintenanceTimer.Stop();
         _settings.Changed -= OnSettingsChanged;
+        _data.ProfileSwitched -= OnProfileSwitched;
+        _data.DataImported -= OnDataImported;
 
         if (ActiveTab is not null)
         {
@@ -812,13 +1131,16 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _homeRefreshCts?.Cancel();
         _homeRefreshCts?.Dispose();
         _homeRefreshCts = null;
+        CancelPanelDebounces();
 
-        foreach (var tab in Tabs.ToList())
+        foreach (var tab in AllTabs.ToList())
         {
             tab.Session?.Dispose();
             tab.Session = null;
         }
 
-        Tabs.Clear();
+        AllTabs.Clear();
+        _spaceRuntimes.Clear();
+        _power.SetKeepAwake(false);
     }
 }

@@ -13,9 +13,15 @@ public sealed partial class TabViewModel : ObservableObject
 
     public bool IsPrivate { get; }
 
+    public string SpaceId { get; set; } = "default";
+
     public TabSession? Session { get; set; }
 
     public NavigationTarget? InitialTarget { get; set; }
+
+    public DateTimeOffset CreatedAt { get; } = DateTimeOffset.UtcNow;
+
+    public DateTimeOffset LastActiveAt { get; set; } = DateTimeOffset.UtcNow;
 
     [ObservableProperty]
     private int _number;
@@ -28,6 +34,12 @@ public sealed partial class TabViewModel : ObservableObject
 
     [ObservableProperty]
     private bool _isActive;
+
+    [ObservableProperty]
+    private bool _isSplit;
+
+    [ObservableProperty]
+    private bool _isVisibleInPane;
 
     [ObservableProperty]
     private bool _isLoading;
@@ -49,6 +61,33 @@ public sealed partial class TabViewModel : ObservableObject
 
     [ObservableProperty]
     private string? _errorDetail;
+
+    [ObservableProperty]
+    private bool _isSleeping;
+
+    [ObservableProperty]
+    private bool _hasMedia;
+
+    [ObservableProperty]
+    private bool _isMediaPlaying;
+
+    [ObservableProperty]
+    private string _mediaTitle = string.Empty;
+
+    [ObservableProperty]
+    private string _mediaArtist = string.Empty;
+
+    [ObservableProperty]
+    private bool _isKeepAwake;
+
+    [ObservableProperty]
+    private bool _isBookmarked;
+
+    [ObservableProperty]
+    private bool _isPinned;
+
+    [ObservableProperty]
+    private long? _groupId;
 
     public TabViewModel(MainViewModel owner, bool isPrivate = false)
     {
@@ -77,9 +116,26 @@ public sealed partial class TabViewModel : ObservableObject
                 return Title;
             }
 
-            return string.IsNullOrWhiteSpace(HostLabel) ? "New tab" : HostLabel;
+            if (!string.IsNullOrWhiteSpace(HostLabel))
+            {
+                return HostLabel;
+            }
+
+            return IsPrivate ? "New private tab" : "New tab";
         }
     }
+
+    public string MediaDisplayTitle =>
+        !string.IsNullOrWhiteSpace(MediaTitle)
+            ? MediaTitle
+            : !string.IsNullOrWhiteSpace(Title) ? Title : HostLabel;
+
+    public string MediaDisplayArtist =>
+        !string.IsNullOrWhiteSpace(MediaArtist) ? MediaArtist : HostLabel;
+
+    public bool IsPlayingMedia => HasMedia && IsMediaPlaying;
+
+    public bool CanBookmark => !IsPrivate && !IsHomeVisible && !string.IsNullOrWhiteSpace(Url);
 
     public string HostLabel
     {
@@ -105,15 +161,36 @@ public sealed partial class TabViewModel : ObservableObject
         }
     }
 
-    partial void OnTitleChanged(string value) => OnPropertyChanged(nameof(DisplayTitle));
+    partial void OnTitleChanged(string value)
+    {
+        OnPropertyChanged(nameof(DisplayTitle));
+        OnPropertyChanged(nameof(MediaDisplayTitle));
+    }
 
     partial void OnUrlChanged(string value)
     {
         OnPropertyChanged(nameof(HostLabel));
         OnPropertyChanged(nameof(DisplayTitle));
+        OnPropertyChanged(nameof(MediaDisplayTitle));
+        OnPropertyChanged(nameof(MediaDisplayArtist));
+        OnPropertyChanged(nameof(CanBookmark));
     }
 
+    partial void OnIsHomeVisibleChanged(bool value) => OnPropertyChanged(nameof(CanBookmark));
+
     partial void OnErrorMessageChanged(string? value) => OnPropertyChanged(nameof(HasError));
+
+    partial void OnHasMediaChanged(bool value) => OnPropertyChanged(nameof(IsPlayingMedia));
+
+    partial void OnIsMediaPlayingChanged(bool value) => OnPropertyChanged(nameof(IsPlayingMedia));
+
+    partial void OnMediaTitleChanged(string value) => OnPropertyChanged(nameof(MediaDisplayTitle));
+
+    partial void OnMediaArtistChanged(string value) => OnPropertyChanged(nameof(MediaDisplayArtist));
+
+    partial void OnIsKeepAwakeChanged(bool value) => Owner?.OnTabKeepAwakeChanged();
+
+    partial void OnIsSleepingChanged(bool value) => Owner?.OnTabSleepChanged(this);
 
     public bool HasError => !string.IsNullOrEmpty(ErrorMessage);
 }

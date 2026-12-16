@@ -23,7 +23,7 @@ public sealed class FaviconCacheService
         _log = log;
     }
 
-    public async Task<BitmapImage?> GetFaviconAsync(string pageUrl, CoreWebView2 core)
+    public async Task<BitmapImage?> GetFaviconAsync(string pageUrl, CoreWebView2 core, bool isPrivate = false)
     {
         if (string.IsNullOrWhiteSpace(pageUrl) || !Uri.TryCreate(pageUrl, UriKind.Absolute, out var uri)
             || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
@@ -36,18 +36,21 @@ public sealed class FaviconCacheService
 
         try
         {
-            if (_memory.TryGetValue(key, out var memoryBytes))
+            if (!isPrivate)
             {
-                return ToImage(memoryBytes);
-            }
-
-            if (File.Exists(file) && DateTime.UtcNow - File.GetLastWriteTimeUtc(file) < MaxCacheAge)
-            {
-                var diskBytes = await File.ReadAllBytesAsync(file).ConfigureAwait(true);
-                if (diskBytes.Length > 0)
+                if (_memory.TryGetValue(key, out var memoryBytes))
                 {
-                    _memory[key] = diskBytes;
-                    return ToImage(diskBytes);
+                    return ToImage(memoryBytes);
+                }
+
+                if (File.Exists(file) && DateTime.UtcNow - File.GetLastWriteTimeUtc(file) < MaxCacheAge)
+                {
+                    var diskBytes = await File.ReadAllBytesAsync(file).ConfigureAwait(true);
+                    if (diskBytes.Length > 0)
+                    {
+                        _memory[key] = diskBytes;
+                        return ToImage(diskBytes);
+                    }
                 }
             }
 
@@ -65,9 +68,13 @@ public sealed class FaviconCacheService
                 return null;
             }
 
-            _memory[key] = bytes;
-            Directory.CreateDirectory(_paths.FaviconsDirectory);
-            await File.WriteAllBytesAsync(file, bytes).ConfigureAwait(true);
+            if (!isPrivate)
+            {
+                _memory[key] = bytes;
+                Directory.CreateDirectory(_paths.FaviconsDirectory);
+                await File.WriteAllBytesAsync(file, bytes).ConfigureAwait(true);
+            }
+
             return ToImage(bytes);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
@@ -78,9 +85,9 @@ public sealed class FaviconCacheService
     }
 
     /// <summary>Returns a cached favicon synchronously if one exists; never performs network I/O.</summary>
-    public BitmapImage? TryGetCached(string pageUrl)
+    public BitmapImage? TryGetCached(string pageUrl, bool isPrivate = false)
     {
-        if (string.IsNullOrWhiteSpace(pageUrl))
+        if (isPrivate || string.IsNullOrWhiteSpace(pageUrl))
         {
             return null;
         }

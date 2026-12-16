@@ -76,6 +76,7 @@ public sealed class AppSettings
         }
 
         Layout.SidebarWidth = Math.Clamp(Layout.SidebarWidth, 220, 420);
+        Layout.ActiveSpaceId = string.IsNullOrWhiteSpace(Layout.ActiveSpaceId) ? "default" : Layout.ActiveSpaceId;
         Home.RecentMaxItems = Math.Clamp(Home.RecentMaxItems, 1, 24);
         Home.FrequentMaxItems = Math.Clamp(Home.FrequentMaxItems, 1, 24);
         Home.WallpaperImagePath ??= string.Empty;
@@ -106,6 +107,7 @@ public sealed class LayoutSettings
     public TabPlacement TabPlacement { get; set; } = TabPlacement.Side;
     public bool SidebarCollapsed { get; set; }
     public double SidebarWidth { get; set; } = 280;
+    public string ActiveSpaceId { get; set; } = "default";
 }
 
 public sealed class HomeSettings
@@ -148,6 +150,9 @@ public sealed class BehaviorSettings
 
     /// <summary>0 disables automatic closing of idle tabs.</summary>
     public int AutoCloseIdleMinutes { get; set; }
+
+    /// <summary>Lets background tabs be suspended by WebView2 after the sleep delay.</summary>
+    public bool SleepInactiveTabs { get; set; } = true;
 
     public bool OpenExternalLinksInCompactWindow { get; set; } = true;
 }

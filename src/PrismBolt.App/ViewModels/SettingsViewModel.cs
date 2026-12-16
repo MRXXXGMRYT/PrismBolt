@@ -68,6 +68,18 @@ public sealed partial class SettingsViewModel : ObservableObject
         new(WallpaperKind.Image, "Image"),
     ];
 
+    public IReadOnlyList<SettingOption<int>> IdleCloseOptions { get; } =
+    [
+        new(0, "Off"),
+        new(5, "5 minutes"),
+        new(15, "15 minutes"),
+        new(30, "30 minutes"),
+        new(60, "1 hour"),
+        new(120, "2 hours"),
+    ];
+
+    private static readonly int[] IdleCloseValues = [0, 5, 15, 30, 60, 120];
+
     public IReadOnlyList<string> FontOptions { get; }
 
     public IReadOnlyList<AccentPreset> AccentPresets { get; } =
@@ -170,6 +182,12 @@ public sealed partial class SettingsViewModel : ObservableObject
     private bool _reopenClosedTabWithCtrlZ;
 
     [ObservableProperty]
+    private bool _sleepInactiveTabs;
+
+    [ObservableProperty]
+    private int _autoCloseIdleMinutes;
+
+    [ObservableProperty]
     private bool _openExternalLinksInCompactWindow;
 
     [ObservableProperty]
@@ -251,7 +269,31 @@ public sealed partial class SettingsViewModel : ObservableObject
         PrivateIsolation = s.Privacy.PrivateTabIsolation;
 
         ReopenClosedTabWithCtrlZ = s.Behavior.ReopenClosedTabWithCtrlZ;
+        SleepInactiveTabs = s.Behavior.SleepInactiveTabs;
+        AutoCloseIdleMinutes = MapIdleCloseMinutes(s.Behavior.AutoCloseIdleMinutes);
         OpenExternalLinksInCompactWindow = s.Behavior.OpenExternalLinksInCompactWindow;
+    }
+
+    private static int MapIdleCloseMinutes(int minutes)
+    {
+        if (minutes <= 0)
+        {
+            return 0;
+        }
+
+        var best = 0;
+        var bestDelta = int.MaxValue;
+        foreach (var value in IdleCloseValues)
+        {
+            var delta = Math.Abs(minutes - value);
+            if (delta < bestDelta)
+            {
+                bestDelta = delta;
+                best = value;
+            }
+        }
+
+        return best;
     }
 
     [RelayCommand]
@@ -394,6 +436,8 @@ public sealed partial class SettingsViewModel : ObservableObject
         result.Privacy.PrivateTabIsolation = PrivateIsolation;
 
         result.Behavior.ReopenClosedTabWithCtrlZ = ReopenClosedTabWithCtrlZ;
+        result.Behavior.SleepInactiveTabs = SleepInactiveTabs;
+        result.Behavior.AutoCloseIdleMinutes = AutoCloseIdleMinutes;
         result.Behavior.OpenExternalLinksInCompactWindow = OpenExternalLinksInCompactWindow;
 
         result.Normalize();

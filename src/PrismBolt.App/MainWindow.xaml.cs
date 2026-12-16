@@ -6,9 +6,12 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using Microsoft.Extensions.DependencyInjection;
+using PrismBolt.App.Controls;
+using PrismBolt.App.Icons;
 using PrismBolt.App.Services;
 using PrismBolt.App.ViewModels;
 using PrismBolt.App.Views;
+using PrismBolt.Core.Models;
 
 namespace PrismBolt.App;
 
@@ -19,10 +22,12 @@ public partial class MainWindow : Window
     private readonly SettingsService _settings;
     private readonly IServiceProvider _services;
     private readonly FileLogger _log;
+    private readonly List<CompactWindow> _compactWindows = new();
 
     private SettingsWindow? _settingsWindow;
     private bool _sourceInitialized;
     private AppliedBackdrop _backdrop = AppliedBackdrop.None;
+    private string _lastProfileId = string.Empty;
 
     public MainWindow(
         MainViewModel vm,
@@ -38,6 +43,7 @@ public partial class MainWindow : Window
         _settings = settings;
         _services = services;
         _log = log;
+        _lastProfileId = _vm.ActiveProfileId;
 
         DataContext = _vm;
 
@@ -47,6 +53,9 @@ public partial class MainWindow : Window
 
         _vm.FocusAddressRequested += OnFocusAddressRequested;
         _vm.SettingsRequested += OnSettingsRequested;
+        _vm.FindRequested += OnFindRequested;
+        _vm.ProfileChanged += OnProfileChanged;
+        _vm.CompactWindowRequested += OnCompactWindowRequested;
         _vm.PropertyChanged += OnViewModelPropertyChanged;
 
         _theme.ThemeChanged += OnThemeChanged;
@@ -54,6 +63,7 @@ public partial class MainWindow : Window
         SourceInitialized += OnSourceInitialized;
         Loaded += OnLoaded;
         StateChanged += OnStateChanged;
+        SizeChanged += OnWindowSizeChanged;
         Closed += OnClosed;
 
         _vm.Initialize();
@@ -69,10 +79,43 @@ public partial class MainWindow : Window
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
         UpdateSidebarColumn();
+        UpdateToolbarDensity();
         WindowControls.SetMaximized(WindowState == WindowState.Maximized);
 
         Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(FocusAddressBar));
     }
+
+    private void OnWindowSizeChanged(object sender, SizeChangedEventArgs e) => UpdateToolbarDensity();
+
+    /// <summary>
+    /// Keeps the address bar usable when the sidebar and side panel squeeze the toolbar.
+    /// Secondary actions drop out first; every hidden action stays reachable from the
+    /// More menu or the tab context menu.
+    /// </summary>
+    private void UpdateToolbarDensity()
+    {
+        if (ToolbarGrid is null)
+        {
+            return;
+        }
+
+        var sidebar = _vm.IsSidebarVisible ? Math.Clamp(_vm.SidebarWidth, 220, 420) : 0;
+        var panel = _vm.IsSidePanelOpen ? 340 : 0;
+        var toolbarWidth = ActualWidth - sidebar - panel - 20;
+
+        var compact = toolbarWidth < 780;
+        var ultraCompact = toolbarWidth < 600;
+
+        SetToolbarVisibility(ToolbarSpaceChip, !compact);
+        SetToolbarVisibility(BookmarkButton, !compact);
+        SetToolbarVisibility(KeepAwakeButton, !compact);
+        SetToolbarVisibility(SplitButton, !compact);
+        SetToolbarVisibility(FindButton, !ultraCompact);
+        SetToolbarVisibility(PanelsButton, !ultraCompact);
+    }
+
+    private static void SetToolbarVisibility(UIElement element, bool visible) =>
+        element.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
 
     private void OnMinimizeRequested(object? sender, EventArgs e) => WindowState = WindowState.Minimized;
 
@@ -110,7 +153,13 @@ public partial class MainWindow : Window
         {
             case nameof(MainViewModel.IsSidebarVisible):
             case nameof(MainViewModel.SidebarWidth):
+            case nameof(MainViewModel.TabLayout):
                 UpdateSidebarColumn();
+                UpdateToolbarDensity();
+                break;
+            case nameof(MainViewModel.IsSidePanelOpen):
+            case nameof(MainViewModel.ActiveSidePanel):
+                UpdateToolbarDensity();
                 break;
             case nameof(MainViewModel.ActiveTab):
                 Dispatcher.BeginInvoke(DispatcherPriority.ContextIdle, new Action(ScrollActiveTopTabIntoView));
@@ -205,6 +254,8 @@ public partial class MainWindow : Window
         e.Handled = true;
     }
 
+    // ----- Address bar -----
+
     private void OnAddressKeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key == Key.Enter)
@@ -244,7 +295,62 @@ public partial class MainWindow : Window
     private void OnFocusAddressRequested(object? sender, EventArgs e) =>
         Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(FocusAddressBar));
 
-    private void OnSettingsRequested(object? sender, EventArgs e) => ShowSettingsWindow();
+    // ----- Find bar -----
+
+    private void OnFindRequested(object? sender, EventArgs e) =>
+        Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() =>
+        {
+            FindBox.Focus();
+            Keyboard.Focus(FindBox);
+            FindBox.SelectAll();
+        }));
+
+    private void OnFindKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            if (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift))
+            {
+                _vm.FindPrev();
+            }
+            else
+            {
+                _vm.FindNext();
+            }
+
+            e.Handled = true;
+        }
+        else if (e.Key == Key.F3)
+        {
+            if (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift))
+            {
+                _vm.FindPrev();
+            }
+            else
+            {
+                _vm.FindNext();
+            }
+
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape)
+        {
+            _vm.CloseFind();
+            if (_vm.ActiveTab is { IsHomeVisible: false } tab)
+            {
+                tab.Session?.Focus();
+            }
+
+            e.Handled = true;
+        }
+    }
+
+    // ----- Settings -----
+
+    private void OnSettingsRequested(object? sender, EventArgs e) =>
+        // Menu/automation callbacks must finish before a modal loop starts; otherwise the
+        // popup that owns the command can be torn down while it is still dispatching.
+        Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(ShowSettingsWindow));
 
     private void ShowSettingsWindow()
     {
@@ -277,6 +383,741 @@ public partial class MainWindow : Window
         }
     }
 
+    // ----- Compact windows / profiles -----
+
+    private void OnCompactWindowRequested(object? sender, string url)
+    {
+        try
+        {
+            var window = _services.GetRequiredService<CompactWindow>();
+            window.Owner = IsVisible ? this : null;
+            window.Closed += (_, _) => _compactWindows.Remove(window);
+            _compactWindows.Add(window);
+            window.OpenUrl(url);
+            window.Show();
+        }
+        catch (Exception ex)
+        {
+            _log.Exception("Opening compact window failed", ex);
+        }
+    }
+
+    private void OnProfileChanged(object? sender, EventArgs e)
+    {
+        var profileId = _vm.ActiveProfileId;
+        if (string.Equals(profileId, _lastProfileId, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        _lastProfileId = profileId;
+        CloseCompactWindows();
+    }
+
+    private void CloseCompactWindows()
+    {
+        foreach (var window in _compactWindows.ToList())
+        {
+            try
+            {
+                window.Close();
+            }
+            catch (Exception ex)
+            {
+                _log.Warn($"Closing compact window failed: {ex.Message}");
+            }
+        }
+
+        _compactWindows.Clear();
+    }
+
+    // ----- Menus -----
+
+    private void OnSpaceMenuClick(object sender, RoutedEventArgs e)
+    {
+        var menu = UiMenu.Create();
+        foreach (var space in _vm.Spaces)
+        {
+            var id = space.Id;
+            var isActive = string.Equals(id, _vm.ActiveSpaceId, StringComparison.OrdinalIgnoreCase);
+            menu.Items.Add(UiMenu.Item(
+                space.Name,
+                LucideIcons.Layers,
+                () => _ = _vm.SwitchSpaceAsync(id),
+                isChecked: isActive));
+        }
+
+        if (_vm.Spaces.Count == 0)
+        {
+            menu.Items.Add(UiMenu.Item("No spaces yet", LucideIcons.Layers, enabled: false));
+        }
+
+        menu.Items.Add(UiMenu.Separator());
+        menu.Items.Add(UiMenu.Item("New space…", LucideIcons.Plus, () => _ = CreateSpaceAsync()));
+
+        var active = _vm.ActiveSpace;
+        if (active is not null)
+        {
+            var index = _vm.Spaces.IndexOf(active);
+            menu.Items.Add(UiMenu.Separator());
+            menu.Items.Add(UiMenu.Item("Rename space…", LucideIcons.SquarePen, () => _ = RenameSpaceAsync(active)));
+            menu.Items.Add(UiMenu.Item(
+                "Move space up",
+                LucideIcons.MoveUp,
+                () => _ = _vm.MoveSpaceAsync(active, -1),
+                enabled: index > 0));
+            menu.Items.Add(UiMenu.Item(
+                "Move space down",
+                LucideIcons.MoveDown,
+                () => _ = _vm.MoveSpaceAsync(active, 1),
+                enabled: index >= 0 && index < _vm.Spaces.Count - 1));
+            menu.Items.Add(UiMenu.Item(
+                "Delete space…",
+                LucideIcons.Trash2,
+                () => _ = DeleteSpaceAsync(active),
+                enabled: !string.Equals(active.Id, "default", StringComparison.OrdinalIgnoreCase)));
+        }
+
+        ShowMenu(menu, sender);
+    }
+
+    private void OnProfileMenuClick(object sender, RoutedEventArgs e)
+    {
+        var menu = UiMenu.Create();
+        foreach (var profile in _vm.Profiles)
+        {
+            var id = profile.Id;
+            var isActive = string.Equals(id, _vm.ActiveProfileId, StringComparison.OrdinalIgnoreCase);
+            menu.Items.Add(UiMenu.Item(
+                profile.Name,
+                LucideIcons.UserRound,
+                () => _ = _vm.SwitchProfileAsync(id),
+                isChecked: isActive));
+        }
+
+        menu.Items.Add(UiMenu.Separator());
+        menu.Items.Add(UiMenu.Item("New profile…", LucideIcons.UserPlus, () => _ = CreateProfileAsync()));
+        menu.Items.Add(UiMenu.Item("Rename profile…", LucideIcons.SquarePen, () => _ = RenameCurrentProfileAsync()));
+        menu.Items.Add(UiMenu.Item(
+            "Delete profile…",
+            LucideIcons.Trash2,
+            () => _ = DeleteCurrentProfileAsync(),
+            enabled: _vm.CanDeleteProfile));
+
+        ShowMenu(menu, sender);
+    }
+
+    private void OnSplitMenuClick(object sender, RoutedEventArgs e)
+    {
+        var menu = UiMenu.Create();
+        if (_vm.IsSplitActive)
+        {
+            menu.Items.Add(UiMenu.Item("Swap panes", LucideIcons.ArrowLeftRight, () => _vm.SwapSplitPanesInternal()));
+            menu.Items.Add(UiMenu.Item("Exit split view", LucideIcons.Columns2, () => _vm.ExitSplit()));
+            menu.Items.Add(UiMenu.Separator());
+        }
+
+        var candidates = _vm.GetSplitCandidates();
+        if (candidates.Count == 0)
+        {
+            menu.Items.Add(UiMenu.Item("No other tabs to show", LucideIcons.AppWindow, enabled: false));
+        }
+        else
+        {
+            foreach (var tab in candidates)
+            {
+                if (_vm.SplitTab == tab)
+                {
+                    continue;
+                }
+
+                var candidate = tab;
+                menu.Items.Add(UiMenu.Item(
+                    candidate.DisplayTitle,
+                    LucideIcons.AppWindow,
+                    () => _vm.SetSplitTab(candidate)));
+            }
+        }
+
+        ShowMenu(menu, sender);
+    }
+
+    private void OnPanelsMenuClick(object sender, RoutedEventArgs e)
+    {
+        var menu = UiMenu.Create();
+        menu.Items.Add(UiMenu.Item(
+            "Bookmarks",
+            LucideIcons.Bookmark,
+            () => _vm.ToggleSidePanel(SidePanelKind.Bookmarks),
+            isChecked: _vm.ActiveSidePanel == SidePanelKind.Bookmarks));
+        menu.Items.Add(UiMenu.Item(
+            "Pinned",
+            LucideIcons.Pin,
+            () => _vm.ToggleSidePanel(SidePanelKind.Pinned),
+            isChecked: _vm.ActiveSidePanel == SidePanelKind.Pinned));
+        menu.Items.Add(UiMenu.Item(
+            "History",
+            LucideIcons.History,
+            () => _vm.ToggleSidePanel(SidePanelKind.History),
+            isChecked: _vm.ActiveSidePanel == SidePanelKind.History));
+        menu.Items.Add(UiMenu.Item(
+            "Downloads",
+            LucideIcons.Download,
+            () => _vm.ToggleSidePanel(SidePanelKind.Downloads),
+            isChecked: _vm.ActiveSidePanel == SidePanelKind.Downloads));
+        menu.Items.Add(UiMenu.Item(
+            "What's playing",
+            LucideIcons.AudioLines,
+            () => _vm.ToggleSidePanel(SidePanelKind.Playing),
+            isChecked: _vm.ActiveSidePanel == SidePanelKind.Playing));
+
+        ShowMenu(menu, sender);
+    }
+
+    private void OnMoreMenuClick(object sender, RoutedEventArgs e)
+    {
+        var menu = UiMenu.Create();
+        menu.Items.Add(UiMenu.Item("New tab", LucideIcons.Plus, _vm.CreateNewTab, gesture: "Ctrl+T"));
+        menu.Items.Add(UiMenu.Item("New private tab", LucideIcons.VenetianMask, _vm.CreateNewPrivateTab, gesture: "Ctrl+Shift+N"));
+        menu.Items.Add(UiMenu.Item("Reopen closed tab", LucideIcons.RotateCcw, () => _vm.ReopenClosedTabCommand.Execute(null), gesture: "Ctrl+Shift+T"));
+        menu.Items.Add(UiMenu.Separator());
+        menu.Items.Add(UiMenu.Item(
+            _vm.IsActiveBookmarked ? "Remove bookmark" : "Bookmark this page",
+            LucideIcons.Star,
+            () => _vm.ToggleBookmarkCommand.Execute(null),
+            gesture: "Ctrl+D",
+            enabled: _vm.CanBookmark));
+        menu.Items.Add(UiMenu.Item(
+            _vm.IsActiveKeepAwake ? "Stop keeping awake" : "Keep this tab awake",
+            LucideIcons.Zap,
+            () => _vm.ToggleKeepAwakeCommand.Execute(null),
+            enabled: _vm.CanKeepAwake));
+        menu.Items.Add(UiMenu.Item(
+            "Find on page",
+            LucideIcons.Search,
+            () => _vm.OpenFindCommand.Execute(null),
+            gesture: "Ctrl+F",
+            enabled: !_vm.IsActiveTabOnHome));
+
+        var splitItems = new List<object>();
+        if (_vm.IsSplitActive)
+        {
+            splitItems.Add(UiMenu.Item("Swap panes", LucideIcons.ArrowLeftRight, () => _vm.SwapSplitPanesInternal()));
+            splitItems.Add(UiMenu.Item("Exit split view", LucideIcons.Columns2, () => _vm.ExitSplit()));
+            splitItems.Add(UiMenu.Separator());
+        }
+
+        foreach (var candidate in _vm.GetSplitCandidates())
+        {
+            if (ReferenceEquals(candidate, _vm.SplitTab))
+            {
+                continue;
+            }
+
+            var tab = candidate;
+            splitItems.Add(UiMenu.Item(
+                tab.DisplayTitle,
+                LucideIcons.AppWindow,
+                () => _vm.SetSplitTab(tab)));
+        }
+
+        if (splitItems.Count == 0)
+        {
+            splitItems.Add(UiMenu.Item("No other tabs to show", LucideIcons.AppWindow, enabled: false));
+        }
+
+        menu.Items.Add(UiMenu.Submenu("Split view", LucideIcons.Columns2, splitItems));
+        menu.Items.Add(UiMenu.Separator());
+
+        var panelItems = new List<object>
+        {
+            UiMenu.Item("Bookmarks", LucideIcons.Bookmark, () => _vm.ToggleSidePanel(SidePanelKind.Bookmarks), isChecked: _vm.ActiveSidePanel == SidePanelKind.Bookmarks),
+            UiMenu.Item("Pinned", LucideIcons.Pin, () => _vm.ToggleSidePanel(SidePanelKind.Pinned), isChecked: _vm.ActiveSidePanel == SidePanelKind.Pinned),
+            UiMenu.Item("History", LucideIcons.History, () => _vm.ToggleSidePanel(SidePanelKind.History), isChecked: _vm.ActiveSidePanel == SidePanelKind.History),
+            UiMenu.Item("Downloads", LucideIcons.Download, () => _vm.ToggleSidePanel(SidePanelKind.Downloads), isChecked: _vm.ActiveSidePanel == SidePanelKind.Downloads),
+            UiMenu.Item("What's playing", LucideIcons.AudioLines, () => _vm.ToggleSidePanel(SidePanelKind.Playing), isChecked: _vm.ActiveSidePanel == SidePanelKind.Playing),
+        };
+        menu.Items.Add(UiMenu.Submenu("Panels", LucideIcons.PanelRight, panelItems));
+
+        var spaceItems = new List<object>();
+        foreach (var space in _vm.Spaces)
+        {
+            var id = space.Id;
+            spaceItems.Add(UiMenu.Item(
+                space.Name,
+                LucideIcons.Layers,
+                () => _ = _vm.SwitchSpaceAsync(id),
+                isChecked: string.Equals(id, _vm.ActiveSpaceId, StringComparison.OrdinalIgnoreCase)));
+        }
+
+        spaceItems.Add(UiMenu.Separator());
+        spaceItems.Add(UiMenu.Item("New space…", LucideIcons.Plus, () => _ = CreateSpaceAsync()));
+        menu.Items.Add(UiMenu.Submenu("Spaces", LucideIcons.Layers, spaceItems));
+
+        var profileItems = new List<object>();
+        foreach (var profile in _vm.Profiles)
+        {
+            var id = profile.Id;
+            profileItems.Add(UiMenu.Item(
+                profile.Name,
+                LucideIcons.UserRound,
+                () => _ = _vm.SwitchProfileAsync(id),
+                isChecked: string.Equals(id, _vm.ActiveProfileId, StringComparison.OrdinalIgnoreCase)));
+        }
+
+        profileItems.Add(UiMenu.Separator());
+        profileItems.Add(UiMenu.Item("New profile…", LucideIcons.UserPlus, () => _ = CreateProfileAsync()));
+        profileItems.Add(UiMenu.Item("Rename profile…", LucideIcons.SquarePen, () => _ = RenameCurrentProfileAsync()));
+        profileItems.Add(UiMenu.Item("Delete profile…", LucideIcons.Trash2, () => _ = DeleteCurrentProfileAsync(), enabled: _vm.CanDeleteProfile));
+        menu.Items.Add(UiMenu.Submenu("Profile", LucideIcons.UserRound, profileItems));
+
+        menu.Items.Add(UiMenu.Separator());
+        menu.Items.Add(UiMenu.Item(_vm.TabPlacementLabel, LucideIcons.Layout, () => _vm.ToggleTabPlacementCommand.Execute(null), gesture: "Ctrl+Alt+S"));
+        menu.Items.Add(UiMenu.Item(
+            _vm.IsSidebarCollapsed ? "Expand sidebar" : "Collapse sidebar",
+            _vm.IsSidebarCollapsed ? LucideIcons.PanelLeftOpen : LucideIcons.PanelLeftClose,
+            () => _vm.ToggleSidebarCommand.Execute(null),
+            enabled: _vm.IsSidePlacement));
+        menu.Items.Add(UiMenu.Separator());
+        menu.Items.Add(UiMenu.Item("Settings", LucideIcons.Settings, () => _vm.OpenSettingsCommand.Execute(null), gesture: "Ctrl+,"));
+
+        ShowMenu(menu, sender);
+    }
+
+    private static void ShowMenu(ContextMenu menu, object sender)
+    {
+        menu.PlacementTarget = sender as UIElement;
+        menu.Placement = PlacementMode.MousePoint;
+        menu.IsOpen = true;
+    }
+
+    // ----- Tab context menus -----
+
+    private void OnTabContextMenuOpening(object sender, ContextMenuEventArgs e)
+    {
+        if (sender is not FrameworkElement element || element.ContextMenu is not { } menu
+            || element.DataContext is not TabViewModel tab)
+        {
+            return;
+        }
+
+        menu.Items.Clear();
+        menu.Items.Add(UiMenu.Item("New tab", LucideIcons.Plus, () => _vm.CreateNewTab()));
+        menu.Items.Add(UiMenu.Item("New private tab", LucideIcons.VenetianMask, () => _vm.CreateNewPrivateTab()));
+        menu.Items.Add(UiMenu.Separator());
+
+        menu.Items.Add(UiMenu.Item(
+            tab.IsPinned ? "Unpin tab" : "Pin tab",
+            tab.IsPinned ? LucideIcons.PinOff : LucideIcons.Pin,
+            () => _vm.TogglePinTab(tab)));
+        menu.Items.Add(UiMenu.Item(
+            tab.IsKeepAwake ? "Stop keeping awake" : "Keep tab awake",
+            LucideIcons.Zap,
+            () => _ = _vm.ToggleKeepAwakeForTabAsync(tab),
+            enabled: !tab.IsHomeVisible));
+        menu.Items.Add(UiMenu.Item(
+            "Bookmark page",
+            LucideIcons.Star,
+            () => _ = _vm.AddBookmarkAsync(null, tab.Title, tab.Url),
+            enabled: tab.CanBookmark && !tab.IsBookmarked));
+
+        if (tab.GroupId is long)
+        {
+            menu.Items.Add(UiMenu.Item("Remove from group", LucideIcons.MinusCircle, () => _vm.RemoveTabFromGroup(tab)));
+        }
+        else
+        {
+            var groupItems = new List<object>();
+            foreach (var group in _vm.CurrentGroups)
+            {
+                var current = group;
+                groupItems.Add(UiMenu.Item(group.Name, LucideIcons.FolderClosed, () => _ = _vm.AddTabToGroupAsync(tab, current)));
+            }
+
+            groupItems.Add(UiMenu.Item("New group…", LucideIcons.FolderPlus, () => _ = CreateGroupAsync(tab)));
+            menu.Items.Add(UiMenu.Submenu("Add to group", LucideIcons.FolderTree, groupItems));
+        }
+
+        var moveItems = new List<object>();
+        foreach (var space in _vm.Spaces)
+        {
+            if (string.Equals(space.Id, tab.SpaceId, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            var id = space.Id;
+            moveItems.Add(UiMenu.Item(space.Name, LucideIcons.Layers, () => _vm.MoveTabToSpace(tab, id)));
+        }
+
+        menu.Items.Add(UiMenu.Submenu(
+            "Move to space",
+            LucideIcons.FolderInput,
+            moveItems,
+            enabled: moveItems.Count > 0));
+
+        menu.Items.Add(UiMenu.Separator());
+        if (_vm.SplitTab == tab)
+        {
+            menu.Items.Add(UiMenu.Item("Exit split view", LucideIcons.Columns2, () => _vm.ExitSplit()));
+        }
+        else if (!tab.IsHomeVisible && !ReferenceEquals(tab, _vm.ActiveTab))
+        {
+            menu.Items.Add(UiMenu.Item("Open in split view", LucideIcons.Columns2, () => _vm.SetSplitTab(tab)));
+        }
+
+        menu.Items.Add(UiMenu.Item(
+            "Copy link",
+            LucideIcons.Link,
+            () => CopyLink(tab.Url),
+            enabled: !string.IsNullOrWhiteSpace(tab.Url)));
+        menu.Items.Add(UiMenu.Separator());
+        menu.Items.Add(UiMenu.Item("Close tab", LucideIcons.Close, () => _vm.CloseTab(tab), gesture: "Ctrl+W"));
+    }
+
+    private void OnGroupContextMenuOpening(object sender, ContextMenuEventArgs e)
+    {
+        if (sender is not FrameworkElement element || element.ContextMenu is not { } menu
+            || element.DataContext is not TabGroupViewModel group)
+        {
+            return;
+        }
+
+        menu.Items.Clear();
+        menu.Items.Add(UiMenu.Item(
+            group.Collapsed ? "Expand group" : "Collapse group",
+            group.Collapsed ? LucideIcons.ChevronDown : LucideIcons.ChevronUp,
+            () => _ = _vm.ToggleGroupAsync(group)));
+        menu.Items.Add(UiMenu.Item("Rename group…", LucideIcons.SquarePen, () => _ = RenameGroupAsync(group)));
+        menu.Items.Add(UiMenu.Item("New group…", LucideIcons.FolderPlus, () => _ = CreateGroupAsync(null)));
+        menu.Items.Add(UiMenu.Separator());
+        menu.Items.Add(UiMenu.Item("Delete group…", LucideIcons.Trash2, () => _ = DeleteGroupAsync(group)));
+    }
+
+    private void CopyLink(string url)
+    {
+        if (string.IsNullOrWhiteSpace(url))
+        {
+            return;
+        }
+
+        try
+        {
+            Clipboard.SetText(url);
+        }
+        catch (Exception ex)
+        {
+            _log.Warn($"Copying link failed: {ex.Message}");
+        }
+    }
+
+    // ----- Space / profile / group dialogs -----
+
+    private async Task CreateSpaceAsync()
+    {
+        var result = await ShowSmallDialogAsync(new SmallDialogOptions
+        {
+            Title = "New space",
+            Message = "Spaces keep their own tabs, pinned items, and tab groups.",
+            PrimaryLabel = "Name",
+            PrimaryInitial = "Space",
+            ConfirmLabel = "Create space",
+            ShowColorSwatches = true,
+            Color = _vm.ActiveSpaceColor,
+        });
+
+        if (result is not { Confirmed: true })
+        {
+            return;
+        }
+
+        try
+        {
+            await _vm.CreateSpaceAsync(result.Primary, result.Color);
+        }
+        catch (Exception ex)
+        {
+            _log.Exception("Creating space failed", ex);
+        }
+    }
+
+    private async Task RenameSpaceAsync(SpaceInfo space)
+    {
+        var result = await ShowSmallDialogAsync(new SmallDialogOptions
+        {
+            Title = "Rename space",
+            PrimaryLabel = "Name",
+            PrimaryInitial = space.Name,
+            ConfirmLabel = "Rename",
+            ShowColorSwatches = true,
+            Color = space.Color,
+        });
+
+        if (result is not { Confirmed: true })
+        {
+            return;
+        }
+
+        try
+        {
+            await _vm.RenameSpaceAsync(space, result.Primary, result.Color);
+        }
+        catch (Exception ex)
+        {
+            _log.Exception("Renaming space failed", ex);
+        }
+    }
+
+    private async Task DeleteSpaceAsync(SpaceInfo space)
+    {
+        var result = await ShowSmallDialogAsync(new SmallDialogOptions
+        {
+            Title = "Delete space",
+            Message = $"Tabs, pinned items, and groups in \"{space.Name}\" will be closed. This cannot be undone.",
+            ConfirmLabel = "Delete space",
+            CancelLabel = "Keep space",
+            IsDanger = true,
+            ShowColorSwatches = false,
+        });
+
+        if (result is not { Confirmed: true })
+        {
+            return;
+        }
+
+        try
+        {
+            await _vm.DeleteSpaceAsync(space);
+        }
+        catch (Exception ex)
+        {
+            _log.Exception("Deleting space failed", ex);
+        }
+    }
+
+    private async Task CreateProfileAsync()
+    {
+        var result = await ShowSmallDialogAsync(new SmallDialogOptions
+        {
+            Title = "New profile",
+            Message = "Each profile keeps its own tabs, history, bookmarks, and settings.",
+            PrimaryLabel = "Name",
+            PrimaryInitial = "Profile",
+            ConfirmLabel = "Create profile",
+            ShowColorSwatches = true,
+            Color = "#FFB49CFF",
+        });
+
+        if (result is not { Confirmed: true })
+        {
+            return;
+        }
+
+        try
+        {
+            await _vm.CreateProfileAsync(result.Primary, result.Color);
+        }
+        catch (Exception ex)
+        {
+            _log.Exception("Creating profile failed", ex);
+        }
+    }
+
+    private async Task RenameCurrentProfileAsync()
+    {
+        var result = await ShowSmallDialogAsync(new SmallDialogOptions
+        {
+            Title = "Rename profile",
+            PrimaryLabel = "Name",
+            PrimaryInitial = _vm.ActiveProfileName,
+            ConfirmLabel = "Rename",
+            ShowColorSwatches = true,
+            Color = _vm.ActiveProfileColor,
+        });
+
+        if (result is not { Confirmed: true })
+        {
+            return;
+        }
+
+        try
+        {
+            await _vm.RenameCurrentProfileAsync(result.Primary, result.Color);
+        }
+        catch (Exception ex)
+        {
+            _log.Exception("Renaming profile failed", ex);
+        }
+    }
+
+    private async Task DeleteCurrentProfileAsync()
+    {
+        if (!_vm.CanDeleteProfile)
+        {
+            return;
+        }
+
+        var result = await ShowSmallDialogAsync(new SmallDialogOptions
+        {
+            Title = "Delete profile",
+            Message = $"Delete \"{_vm.ActiveProfileName}\" and all of its data? This cannot be undone.",
+            ConfirmLabel = "Delete profile",
+            CancelLabel = "Keep profile",
+            IsDanger = true,
+            ShowColorSwatches = false,
+        });
+
+        if (result is not { Confirmed: true })
+        {
+            return;
+        }
+
+        try
+        {
+            await _vm.DeleteCurrentProfileAsync();
+        }
+        catch (Exception ex)
+        {
+            _log.Exception("Deleting profile failed", ex);
+        }
+    }
+
+    private async Task CreateGroupAsync(TabViewModel? tab)
+    {
+        var result = await ShowSmallDialogAsync(new SmallDialogOptions
+        {
+            Title = "New tab group",
+            PrimaryLabel = "Name",
+            PrimaryInitial = "Group",
+            ConfirmLabel = "Create group",
+            ShowColorSwatches = true,
+            Color = "#FF9BD7FF",
+        });
+
+        if (result is not { Confirmed: true })
+        {
+            return;
+        }
+
+        try
+        {
+            await _vm.CreateGroupAsync(tab, result.Primary, result.Color);
+        }
+        catch (Exception ex)
+        {
+            _log.Exception("Creating tab group failed", ex);
+        }
+    }
+
+    private async Task RenameGroupAsync(TabGroupViewModel group)
+    {
+        var result = await ShowSmallDialogAsync(new SmallDialogOptions
+        {
+            Title = "Rename group",
+            PrimaryLabel = "Name",
+            PrimaryInitial = group.Name,
+            ConfirmLabel = "Rename",
+            ShowColorSwatches = false,
+        });
+
+        if (result is not { Confirmed: true })
+        {
+            return;
+        }
+
+        try
+        {
+            await _vm.RenameGroupAsync(group, result.Primary);
+        }
+        catch (Exception ex)
+        {
+            _log.Exception("Renaming tab group failed", ex);
+        }
+    }
+
+    private async Task DeleteGroupAsync(TabGroupViewModel group)
+    {
+        var result = await ShowSmallDialogAsync(new SmallDialogOptions
+        {
+            Title = "Delete group",
+            Message = $"Delete \"{group.Name}\"? Its tabs stay open and leave the group.",
+            ConfirmLabel = "Delete group",
+            IsDanger = true,
+            ShowColorSwatches = false,
+        });
+
+        if (result is not { Confirmed: true })
+        {
+            return;
+        }
+
+        try
+        {
+            await _vm.DeleteGroupAsync(group);
+        }
+        catch (Exception ex)
+        {
+            _log.Exception("Deleting tab group failed", ex);
+        }
+    }
+
+    /// <summary>
+    /// Shows a modal small dialog after the current menu/automation callback has returned.
+    /// Deferring avoids tearing down the owning popup while it is still dispatching the click.
+    /// </summary>
+    private async Task<SmallDialogResult?> ShowSmallDialogAsync(SmallDialogOptions options)
+    {
+        try
+        {
+            await Dispatcher.Yield(DispatcherPriority.Input);
+            return SmallDialogWindow.Show(IsVisible ? this : null, options);
+        }
+        catch (Exception ex)
+        {
+            _log.Exception($"Showing dialog \"{options.Title}\" failed", ex);
+            return null;
+        }
+    }
+
+    // ----- Argument forwarding -----
+
+    /// <summary>Opens URLs forwarded by a second process or passed on the command line.</summary>
+    public async Task HandleForwardedArguments(IReadOnlyList<string> args)
+    {
+        var urls = args
+            .Where(arg => !string.IsNullOrWhiteSpace(arg) && !arg.StartsWith("-", StringComparison.Ordinal))
+            .ToList();
+        if (urls.Count == 0)
+        {
+            return;
+        }
+
+        if (WindowState == WindowState.Minimized)
+        {
+            WindowState = WindowState.Normal;
+        }
+
+        Show();
+        Activate();
+
+        try
+        {
+            await _vm.EnsureReadyAsync();
+            foreach (var url in urls)
+            {
+                // Single-instance URLs follow the same external-link routing as in-page
+                // new-window requests, so the compact-window setting applies here too.
+                _vm.OpenUrlInCompactOrMain(url);
+            }
+        }
+        catch (Exception ex)
+        {
+            _log.Exception("Handling forwarded arguments failed", ex);
+        }
+    }
+
+    // ----- Keyboard -----
+
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
         if (_settingsWindow is { IsVisible: true })
@@ -308,9 +1149,17 @@ public partial class MainWindow : Window
         }
         else if (ctrl && !alt)
         {
-            if (key == Key.T)
+            if (key == Key.T && !shift)
             {
-                action = shift ? "reopen-tab" : "new-tab";
+                action = "new-tab";
+            }
+            else if (key == Key.T && shift)
+            {
+                action = "reopen-tab";
+            }
+            else if (key == Key.N && shift)
+            {
+                action = "new-private-tab";
             }
             else if (key == Key.W && !shift)
             {
@@ -327,6 +1176,22 @@ public partial class MainWindow : Window
             else if (key == Key.F5)
             {
                 action = shift ? "hard-reload" : "reload";
+            }
+            else if (key == Key.F && !shift)
+            {
+                action = "find";
+            }
+            else if (key == Key.J && !shift)
+            {
+                action = "downloads";
+            }
+            else if (key == Key.H && !shift)
+            {
+                action = "history";
+            }
+            else if (key == Key.D && !shift)
+            {
+                action = "bookmark-toggle";
             }
             else if (key == Key.I && shift)
             {
@@ -364,20 +1229,24 @@ public partial class MainWindow : Window
                 action = "forward";
             }
         }
-        else if (!ctrl && !alt && !shift)
+        else if (!ctrl && !alt)
         {
             if (key == Key.F5)
             {
-                action = "reload";
+                action = shift ? "hard-reload" : "reload";
             }
             else if (key == Key.F12)
             {
                 action = "devtools";
             }
-        }
-        else if (!ctrl && !alt && shift && key == Key.F5)
-        {
-            action = "hard-reload";
+            else if (key == Key.F3)
+            {
+                action = shift ? "find-prev" : "find-next";
+            }
+            else if (key == Key.Escape && _vm.IsFindVisible && !AddressBox.IsKeyboardFocusWithin)
+            {
+                action = "find-close";
+            }
         }
 
         if (action is null)
@@ -412,9 +1281,13 @@ public partial class MainWindow : Window
 
         _vm.FocusAddressRequested -= OnFocusAddressRequested;
         _vm.SettingsRequested -= OnSettingsRequested;
+        _vm.FindRequested -= OnFindRequested;
+        _vm.ProfileChanged -= OnProfileChanged;
+        _vm.CompactWindowRequested -= OnCompactWindowRequested;
         _vm.PropertyChanged -= OnViewModelPropertyChanged;
         _theme.ThemeChanged -= OnThemeChanged;
 
+        CloseCompactWindows();
         _vm.Dispose();
     }
 }

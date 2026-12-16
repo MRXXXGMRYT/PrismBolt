@@ -32,6 +32,44 @@ public sealed class HistoryRepository
         await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>Inserts a batch of visits in one transaction (used by history import).</summary>
+    public async Task<int> RecordVisitsAsync(
+        IEnumerable<HistoryImportEntry> entries,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(entries);
+
+        await using var connection = _database.OpenConnection();
+        await using var transaction = (SqliteTransaction)await connection
+            .BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+
+        await using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = "INSERT INTO history (url, title, visited_at) VALUES ($url, $title, $visitedAt);";
+        var urlParameter = command.Parameters.Add("$url", SqliteType.Text);
+        var titleParameter = command.Parameters.Add("$title", SqliteType.Text);
+        var visitedParameter = command.Parameters.Add("$visitedAt", SqliteType.Integer);
+
+        var count = 0;
+        foreach (var entry in entries)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (string.IsNullOrWhiteSpace(entry.Url))
+            {
+                continue;
+            }
+
+            urlParameter.Value = entry.Url;
+            titleParameter.Value = entry.Title ?? string.Empty;
+            visitedParameter.Value = entry.VisitedAt.ToUnixTimeMilliseconds();
+            await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            count++;
+        }
+
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return count;
+    }
+
     /// <summary>Updates the title on the most recent visit row for the URL.</summary>
     public async Task UpdateTitleAsync(string url, string title, CancellationToken cancellationToken = default)
     {

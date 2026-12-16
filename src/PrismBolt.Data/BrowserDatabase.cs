@@ -142,6 +142,78 @@ public sealed class BrowserDatabase
                 updated_at INTEGER NOT NULL
             );
             """),
+        new(2, """
+            CREATE TABLE spaces (
+                id TEXT PRIMARY KEY NOT NULL,
+                name TEXT NOT NULL,
+                color TEXT NOT NULL DEFAULT '#FFFFFFFF',
+                position INTEGER NOT NULL DEFAULT 0,
+                created_at INTEGER NOT NULL
+            );
+            INSERT INTO spaces (id, name, color, position, created_at)
+            VALUES ('default', 'Default', '#FFFFFFFF', 0, CAST(strftime('%s', 'now') AS INTEGER) * 1000);
+
+            CREATE TABLE tab_groups (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                space_id TEXT NOT NULL REFERENCES spaces(id) ON DELETE CASCADE,
+                name TEXT NOT NULL,
+                color TEXT NOT NULL DEFAULT '#FFFFFFFF',
+                collapsed INTEGER NOT NULL DEFAULT 0,
+                position INTEGER NOT NULL DEFAULT 0,
+                created_at INTEGER NOT NULL
+            );
+            CREATE INDEX ix_tab_groups_space ON tab_groups (space_id, position, id);
+
+            CREATE TABLE pinned_items (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                space_id TEXT NOT NULL REFERENCES spaces(id) ON DELETE CASCADE,
+                parent_id INTEGER REFERENCES pinned_items(id) ON DELETE CASCADE,
+                kind INTEGER NOT NULL DEFAULT 0,
+                title TEXT NOT NULL,
+                url TEXT NOT NULL DEFAULT '',
+                position INTEGER NOT NULL DEFAULT 0,
+                last_checked_at INTEGER,
+                created_at INTEGER NOT NULL
+            );
+            CREATE INDEX ix_pinned_space ON pinned_items (space_id, parent_id, position, id);
+
+            CREATE TABLE live_feed_items (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                folder_id INTEGER NOT NULL REFERENCES pinned_items(id) ON DELETE CASCADE,
+                title TEXT NOT NULL,
+                url TEXT NOT NULL,
+                published_at INTEGER,
+                is_read INTEGER NOT NULL DEFAULT 0,
+                UNIQUE (folder_id, url)
+            );
+            CREATE INDEX ix_live_feed_folder ON live_feed_items (folder_id, published_at DESC, id DESC);
+
+            CREATE TABLE bookmarks (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                parent_id INTEGER REFERENCES bookmarks(id) ON DELETE CASCADE,
+                kind INTEGER NOT NULL DEFAULT 0,
+                title TEXT NOT NULL,
+                url TEXT NOT NULL DEFAULT '',
+                position INTEGER NOT NULL DEFAULT 0,
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL
+            );
+            CREATE INDEX ix_bookmarks_parent ON bookmarks (parent_id, position, id);
+            CREATE INDEX ix_bookmarks_url ON bookmarks (url);
+
+            CREATE TABLE downloads (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                url TEXT NOT NULL,
+                file_name TEXT NOT NULL,
+                target_path TEXT NOT NULL,
+                total_bytes INTEGER NOT NULL DEFAULT 0,
+                received_bytes INTEGER NOT NULL DEFAULT 0,
+                state INTEGER NOT NULL DEFAULT 0,
+                started_at INTEGER NOT NULL,
+                completed_at INTEGER
+            );
+            CREATE INDEX ix_downloads_started ON downloads (started_at DESC, id DESC);
+            """),
     ];
 
     private sealed record Migration(int Version, string Sql);

@@ -3,24 +3,22 @@ using System.IO;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Media;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.Wpf;
 using PrismBolt.App.ViewModels;
 using PrismBolt.Core.Models;
 using PrismBolt.Core.Services;
-using PrismBolt.Data;
 
 namespace PrismBolt.App.Services;
 
 /// <summary>
-/// Owns one WebView2 instance for one tab: navigation, history recording, favicons,
-/// accelerators, and per-tab error state. Created by TabHost and never shared.
+/// Owns one WebView2 instance for one tab: navigation, history, favicons, private leases,
+/// downloads, media/find bridge, accelerators, and per-tab error state.
 /// </summary>
 public sealed class TabSession : IDisposable
 {
-    private static readonly HashSet<CoreWebView2WebErrorStatus> ConnectionFallbackStatuses =
+    internal static readonly HashSet<CoreWebView2WebErrorStatus> ConnectionFallbackStatuses =
     [
         CoreWebView2WebErrorStatus.CannotConnect,
         CoreWebView2WebErrorStatus.ConnectionAborted,
@@ -29,7 +27,7 @@ public sealed class TabSession : IDisposable
         CoreWebView2WebErrorStatus.ServerUnreachable,
     ];
 
-    private static readonly HashSet<CoreWebView2PermissionKind> AllowedPermissions =
+    internal static readonly HashSet<CoreWebView2PermissionKind> AllowedPermissions =
     [
         CoreWebView2PermissionKind.ClipboardRead,
         CoreWebView2PermissionKind.Autoplay,
@@ -40,13 +38,16 @@ public sealed class TabSession : IDisposable
     private readonly SettingsService _settings;
     private readonly WebViewEnvironmentService _environments;
     private readonly FaviconCacheService _favicons;
-    private readonly HistoryRepository _history;
+    private readonly ProfileDataService _data;
     private readonly FileLogger _log;
     private readonly string _profileId;
+    private readonly string _privateSessionKey;
+    private readonly bool _isPrivate;
 
     private Task? _initTask;
     private CoreWebView2? _core;
     private bool _disposed;
+    private bool _hasPrivateLease;
     private bool _historyRecordedForCurrent;
     private bool _fallbackEligible;
     private bool _fallbackTried;
@@ -60,14 +61,19 @@ public sealed class TabSession : IDisposable
     public TabSession(TabViewModel tab)
     {
         _tab = tab ?? throw new ArgumentNullException(nameof(tab));
-
         var services = App.Services;
         _settings = services.GetRequiredService<SettingsService>();
         _environments = services.GetRequiredService<WebViewEnvironmentService>();
         _favicons = services.GetRequiredService<FaviconCacheService>();
-        _history = services.GetRequiredService<HistoryRepository>();
+        _data = services.GetRequiredService<ProfileDataService>();
         _log = services.GetRequiredService<FileLogger>();
         _profileId = services.GetRequiredService<ProfileService>().ActiveProfileId;
+        _isPrivate = tab.IsPrivate;
+        _privateSessionKey = _isPrivate
+            ? (_settings.Current.Privacy.PrivateTabIsolation == PrivateTabIsolationMode.PerTabProfile
+                ? tab.Id.ToString("N")
+                : "shared")
+            : string.Empty;
 
         View = new WebView2
         {
@@ -92,7 +98,23 @@ public sealed class TabSession : IDisposable
     {
         try
         {
-            var environment = await _environments.GetEnvironmentAsync(_profileId, _tab.IsPrivate);
+            CoreWebView2Environment environment;
+            if (_isPrivate)
+            {
+                environment = await _environments.AcquirePrivateEnvironmentAsync(_profileId, _privateSessionKey).ConfigureAwait(true);
+                _hasPrivateLease = true;
+                if (_disposed)
+                {
+                    _environments.ReleasePrivateEnvironment(_profileId, _privateSessionKey);
+                    _hasPrivateLease = false;
+                    return;
+                }
+            }
+            else
+            {
+                environment = await _environments.GetEnvironmentAsync(_profileId, isPrivate: false).ConfigureAwait(true);
+            }
+
             if (_disposed)
             {
                 return;
@@ -109,8 +131,8 @@ public sealed class TabSession : IDisposable
 
             ApplyCoreSettings();
             WireCoreEvents();
-
             await InstallAcceleratorScriptAsync(executeInCurrentDocument: false);
+            await InstallMediaScriptAsync(executeInCurrentDocument: false);
 
             var initial = _tab.InitialTarget;
             _tab.InitialTarget = null;
@@ -161,6 +183,7 @@ public sealed class TabSession : IDisposable
             return Task.CompletedTask;
         }
 
+        Resume();
         _tab.InitialTarget = null;
         _fallbackEligible = target.ImplicitHttps;
         _fallbackTried = false;
@@ -170,10 +193,11 @@ public sealed class TabSession : IDisposable
         _tab.ErrorDetail = null;
         _tab.Title = string.Empty;
         _tab.Url = target.Url;
-        _tab.Favicon = _favicons.TryGetCached(target.Url);
+        _tab.Favicon = _favicons.TryGetCached(target.Url, _isPrivate);
+        _tab.Owner.OnTabNavigationStarted(_tab);
+        ResetMediaState();
 
         _core.Navigate(target.Url);
-
         if (ReferenceEquals(_tab.Owner.ActiveTab, _tab))
         {
             View.Focus();
@@ -248,6 +272,227 @@ public sealed class TabSession : IDisposable
         }
     }
 
+    public async Task<bool> TrySuspendAsync()
+    {
+        if (_disposed || _core is null || _tab.IsHomeVisible || _tab.HasError)
+        {
+            return false;
+        }
+
+        try
+        {
+            var suspended = await _core.TrySuspendAsync().ConfigureAwait(true);
+            if (suspended && !_disposed)
+            {
+                _tab.IsSleeping = true;
+            }
+
+            return suspended;
+        }
+        catch (Exception ex)
+        {
+            _log.Warn($"Tab suspend failed: {ex.Message}");
+            return false;
+        }
+    }
+
+    public void Resume()
+    {
+        if (_disposed || _core is null)
+        {
+            return;
+        }
+
+        try
+        {
+            if (_tab.IsSleeping || _core.IsSuspended)
+            {
+                _core.Resume();
+            }
+        }
+        catch
+        {
+        }
+
+        _tab.IsSleeping = false;
+    }
+
+    public async Task ToggleMediaPlaybackAsync()
+    {
+        if (_disposed || _core is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await _core.ExecuteScriptAsync("""
+                (() => {
+                  const all = Array.from(document.querySelectorAll('video,audio'));
+                  if (!all.length) { return; }
+                  const playing = all.find(e => !e.paused && !e.ended);
+                  if (playing) { all.forEach(e => e.pause()); }
+                  else {
+                    const target = all.find(e => e.currentTime > 0) || all[0];
+                    if (target) { target.play().catch(() => {}); }
+                  }
+                })()
+                """);
+        }
+        catch (Exception ex)
+        {
+            _log.Warn($"Media toggle failed: {ex.Message}");
+        }
+    }
+
+    public async Task<(int Count, int Index)> FindAsync(string query, bool caseSensitive)
+    {
+        if (_disposed || _core is null || _tab.IsHomeVisible || string.IsNullOrEmpty(query))
+        {
+            return (0, 0);
+        }
+
+        try
+        {
+            var queryJson = JsonSerializer.Serialize(query);
+            var script = """
+                (() => {
+                  const query = __QUERY__;
+                  const caseSensitive = __CASE__;
+                  const roots = [];
+                  const walker = document.createTreeWalker(document.body || document.documentElement, NodeFilter.SHOW_TEXT, {
+                    acceptNode(node) {
+                      const parent = node.parentElement;
+                      if (!parent) { return NodeFilter.FILTER_REJECT; }
+                      const tag = parent.tagName;
+                      if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'NOSCRIPT' || tag === 'TEXTAREA') { return NodeFilter.FILTER_REJECT; }
+                      return node.nodeValue && node.nodeValue.trim().length ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+                    }
+                  });
+                  let node;
+                  while ((node = walker.nextNode())) { roots.push(node); }
+                  const needle = caseSensitive ? query : query.toLowerCase();
+                  const ranges = [];
+                  for (const textNode of roots) {
+                    const text = textNode.nodeValue || '';
+                    const haystack = caseSensitive ? text : text.toLowerCase();
+                    if (!haystack) { continue; }
+                    let from = 0;
+                    while (from <= haystack.length - needle.length) {
+                      const at = haystack.indexOf(needle, from);
+                      if (at < 0) { break; }
+                      const range = document.createRange();
+                      range.setStart(textNode, at);
+                      range.setEnd(textNode, at + needle.length);
+                      ranges.push(range);
+                      from = at + Math.max(1, needle.length);
+                    }
+                  }
+                  window.__pbFindRanges = ranges;
+                  window.__pbFindIndex = 0;
+                  if (!ranges.length) {
+                    window.getSelection()?.removeAllRanges();
+                    return { count: 0, index: 0 };
+                  }
+                  const show = (i) => {
+                    const range = ranges[i];
+                    const selection = window.getSelection();
+                    selection?.removeAllRanges();
+                    selection?.addRange(range);
+                    const el = range.startContainer.parentElement;
+                    if (el) { el.scrollIntoView({ block: 'center', inline: 'nearest' }); }
+                  };
+                  show(0);
+                  return { count: ranges.length, index: 1 };
+                })()
+                """.Replace("__QUERY__", queryJson, StringComparison.Ordinal)
+                   .Replace("__CASE__", caseSensitive ? "true" : "false", StringComparison.Ordinal);
+            return ParseFindResult(await _core.ExecuteScriptAsync(script).ConfigureAwait(true));
+        }
+        catch (Exception ex)
+        {
+            _log.Warn($"Find failed: {ex.Message}");
+            return (0, 0);
+        }
+    }
+
+    public async Task<(int Count, int Index)> FindMoveAsync(int delta)
+    {
+        if (_disposed || _core is null || _tab.IsHomeVisible)
+        {
+            return (0, 0);
+        }
+
+        try
+        {
+            var script = """
+                (() => {
+                  const ranges = window.__pbFindRanges || [];
+                  if (!ranges.length) { return { count: 0, index: 0 }; }
+                  let index = window.__pbFindIndex || 0;
+                  index = ((index + (__DELTA__)) % ranges.length + ranges.length) % ranges.length;
+                  window.__pbFindIndex = index;
+                  const range = ranges[index];
+                  const selection = window.getSelection();
+                  selection?.removeAllRanges();
+                  selection?.addRange(range);
+                  const el = range.startContainer.parentElement;
+                  if (el) { el.scrollIntoView({ block: 'center', inline: 'nearest' }); }
+                  return { count: ranges.length, index: index + 1 };
+                })()
+                """.Replace("__DELTA__", delta.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal);
+            return ParseFindResult(await _core.ExecuteScriptAsync(script).ConfigureAwait(true));
+        }
+        catch (Exception ex)
+        {
+            _log.Warn($"Find move failed: {ex.Message}");
+            return (0, 0);
+        }
+    }
+
+    public async Task ClearFindAsync()
+    {
+        if (_disposed || _core is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await _core.ExecuteScriptAsync("window.__pbFindRanges = []; window.__pbFindIndex = 0; window.getSelection()?.removeAllRanges();");
+        }
+        catch
+        {
+        }
+    }
+
+    private static (int Count, int Index) ParseFindResult(string raw)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(raw);
+            var root = document.RootElement;
+            if (root.ValueKind == JsonValueKind.String)
+            {
+                using var inner = JsonDocument.Parse(root.GetString() ?? "{}");
+                return ReadFindResult(inner.RootElement);
+            }
+
+            return ReadFindResult(root);
+        }
+        catch
+        {
+            return (0, 0);
+        }
+    }
+
+    private static (int Count, int Index) ReadFindResult(JsonElement element)
+    {
+        var count = element.TryGetProperty("count", out var c) && c.TryGetInt32(out var cv) ? cv : 0;
+        var index = element.TryGetProperty("index", out var i) && i.TryGetInt32(out var iv) ? iv : 0;
+        return (count, index);
+    }
+
     public void GoHome()
     {
         _tab.IsHomeVisible = true;
@@ -259,6 +504,11 @@ public sealed class TabSession : IDisposable
         _tab.IsLoading = false;
         _tab.CanGoBack = false;
         _tab.CanGoForward = false;
+        _tab.IsBookmarked = false;
+        _tab.IsSleeping = false;
+        ResetMediaState();
+        Resume();
+        _tab.Owner.OnTabWentHome(_tab);
     }
 
     public async Task RetryAsync()
@@ -272,7 +522,6 @@ public sealed class TabSession : IDisposable
 
         _tab.ErrorMessage = null;
         _tab.ErrorDetail = null;
-
         if (!string.IsNullOrWhiteSpace(failedUrl))
         {
             await NavigateAsync(new NavigationTarget(NavigationKind.Url, failedUrl, null, false));
@@ -320,7 +569,6 @@ public sealed class TabSession : IDisposable
         coreSettings.IsPasswordAutosaveEnabled = false;
         coreSettings.IsBuiltInErrorPageEnabled = false;
         coreSettings.IsWebMessageEnabled = true;
-
         ApplyProfileSettings(_settings.Current);
     }
 
@@ -371,6 +619,7 @@ public sealed class TabSession : IDisposable
         _core.LaunchingExternalUriScheme += OnLaunchingExternalUriScheme;
         _core.WindowCloseRequested += OnWindowCloseRequested;
         _core.ProcessFailed += OnProcessFailed;
+        _core.DownloadStarting += OnDownloadStarting;
     }
 
     private void DetachCoreEvents()
@@ -392,6 +641,25 @@ public sealed class TabSession : IDisposable
         _core.LaunchingExternalUriScheme -= OnLaunchingExternalUriScheme;
         _core.WindowCloseRequested -= OnWindowCloseRequested;
         _core.ProcessFailed -= OnProcessFailed;
+        _core.DownloadStarting -= OnDownloadStarting;
+    }
+
+    private void OnDownloadStarting(object? sender, CoreWebView2DownloadStartingEventArgs e)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        try
+        {
+            _tab.Owner.RegisterDownload(e.DownloadOperation, _isPrivate);
+        }
+        catch (Exception ex)
+        {
+            _log.Exception("Failed to register download", ex);
+        }
     }
 
     private void OnNavigationStarting(object? sender, CoreWebView2NavigationStartingEventArgs e)
@@ -404,7 +672,6 @@ public sealed class TabSession : IDisposable
         _latestNavigationId = e.NavigationId;
         _currentNavigationUri = e.Uri;
         _historyRecordedForCurrent = false;
-
         if (e.IsUserInitiated && !e.IsRedirected)
         {
             _fallbackEligible = false;
@@ -414,6 +681,9 @@ public sealed class TabSession : IDisposable
         _tab.ErrorMessage = null;
         _tab.ErrorDetail = null;
         _tab.IsHomeVisible = false;
+        _tab.IsBookmarked = false;
+        ResetMediaState();
+        _tab.Owner.OnTabNavigationStarted(_tab);
 
         if (!string.IsNullOrEmpty(e.Uri))
         {
@@ -432,11 +702,13 @@ public sealed class TabSession : IDisposable
         if (!string.IsNullOrWhiteSpace(source))
         {
             _tab.Url = source;
-            var cached = _favicons.TryGetCached(source);
+            var cached = _favicons.TryGetCached(source, _isPrivate);
             if (cached is not null)
             {
                 _tab.Favicon = cached;
             }
+
+            _tab.Owner.OnTabLocationChanged(_tab);
         }
     }
 
@@ -464,13 +736,14 @@ public sealed class TabSession : IDisposable
             UpdateTitleFromCore();
 
             var url = _core?.Source;
-            if (IsWebUrl(url) && !_tab.IsPrivate && _settings.Current.Privacy.SaveHistory)
+            if (IsWebUrl(url) && !_isPrivate && _settings.Current.Privacy.SaveHistory)
             {
                 _historyRecordedForCurrent = true;
                 var title = _core?.DocumentTitle ?? string.Empty;
                 try
                 {
-                    await _history.RecordVisitAsync(url!, title);
+                    await _data.History.RecordVisitAsync(url!, title);
+                    _tab.Owner.NotifyHistoryChanged();
                     _tab.Owner.ScheduleHomeRefresh();
                 }
                 catch (Exception ex)
@@ -479,6 +752,7 @@ public sealed class TabSession : IDisposable
                 }
             }
 
+            _tab.Owner.OnTabNavigationCompleted(_tab);
             await RefreshFaviconAsync();
             return;
         }
@@ -517,8 +791,7 @@ public sealed class TabSession : IDisposable
         }
 
         UpdateTitleFromCore();
-
-        if (_historyRecordedForCurrent && _core is not null && !_tab.IsPrivate && IsWebUrl(_core.Source))
+        if (_historyRecordedForCurrent && _core is not null && !_isPrivate && IsWebUrl(_core.Source))
         {
             _ = UpdateHistoryTitleAsync(_core.Source, _core.DocumentTitle ?? string.Empty);
         }
@@ -538,7 +811,8 @@ public sealed class TabSession : IDisposable
     {
         try
         {
-            await _history.UpdateTitleAsync(url, title);
+            await _data.History.UpdateTitleAsync(url, title);
+            _tab.Owner.NotifyHistoryChanged();
             _tab.Owner.ScheduleHomeRefresh();
         }
         catch (Exception ex)
@@ -560,8 +834,7 @@ public sealed class TabSession : IDisposable
         }
 
         var failed = _currentNavigationUri;
-        if (string.IsNullOrWhiteSpace(failed)
-            || !failed.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+        if (string.IsNullOrWhiteSpace(failed) || !failed.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
         {
             return false;
         }
@@ -584,6 +857,7 @@ public sealed class TabSession : IDisposable
         _tab.Favicon = null;
         _tab.ErrorMessage = "This page couldn't be loaded";
         _tab.ErrorDetail = $"{DescribeError(status)}\n{_currentNavigationUri ?? _tab.Url}";
+        ResetMediaState();
     }
 
     private void ShowInitializationError(Exception exception)
@@ -592,9 +866,10 @@ public sealed class TabSession : IDisposable
         _tab.IsHomeVisible = false;
         _tab.ErrorMessage = "The page couldn't be opened";
         _tab.ErrorDetail = exception.Message;
+        ResetMediaState();
     }
 
-    private static string DescribeError(CoreWebView2WebErrorStatus status) => status switch
+    internal static string DescribeError(CoreWebView2WebErrorStatus status) => status switch
     {
         CoreWebView2WebErrorStatus.HostNameNotResolved => "The server's address could not be found.",
         CoreWebView2WebErrorStatus.CannotConnect
@@ -639,7 +914,7 @@ public sealed class TabSession : IDisposable
             return;
         }
 
-        var image = await _favicons.GetFaviconAsync(url!, _core);
+        var image = await _favicons.GetFaviconAsync(url!, _core, _isPrivate);
         if (!_disposed && _core is not null && string.Equals(_core.Source, url, StringComparison.Ordinal))
         {
             _tab.Favicon = image;
@@ -649,6 +924,23 @@ public sealed class TabSession : IDisposable
     private void OnNewWindowRequested(object? sender, CoreWebView2NewWindowRequestedEventArgs e)
     {
         e.Handled = true;
+        if (_isPrivate)
+        {
+            if (string.IsNullOrWhiteSpace(e.Uri))
+            {
+                _tab.Owner.CreateTab(activate: true, isPrivate: true);
+            }
+            else
+            {
+                var target = AddressParser.Parse(e.Uri, SearchEngineCatalog.Resolve(_settings.Current.Search));
+                if (target is not null)
+                {
+                    _tab.Owner.CreateTab(target, null, activate: true, isPrivate: true);
+                }
+            }
+
+            return;
+        }
 
         if (string.IsNullOrWhiteSpace(e.Uri))
         {
@@ -656,7 +948,7 @@ public sealed class TabSession : IDisposable
         }
         else
         {
-            _tab.Owner.OpenUrlInNewTab(e.Uri);
+            _tab.Owner.OpenUrlInCompactOrMain(e.Uri);
         }
     }
 
@@ -672,7 +964,6 @@ public sealed class TabSession : IDisposable
     private void OnLaunchingExternalUriScheme(object? sender, CoreWebView2LaunchingExternalUriSchemeEventArgs e)
     {
         e.Cancel = true;
-
         if (!e.IsUserInitiated)
         {
             _log.Warn($"Blocked non-user-initiated external scheme launch: {e.Uri}");
@@ -689,14 +980,18 @@ public sealed class TabSession : IDisposable
         }
     }
 
-    private void OnWindowCloseRequested(object? sender, object e)
-    {
-        _tab.Owner.RequestCloseTab(_tab);
-    }
+    private void OnWindowCloseRequested(object? sender, object e) => _tab.Owner.RequestCloseTab(_tab);
 
-    private void OnProcessFailed(object? sender, CoreWebView2ProcessFailedEventArgs e)
-    {
+    private void OnProcessFailed(object? sender, CoreWebView2ProcessFailedEventArgs e) =>
         _log.Warn($"WebView2 process failed ({e.ProcessFailedKind}, exit {e.ExitCode}) for tab {_tab.Id}");
+
+    private void ResetMediaState()
+    {
+        _tab.HasMedia = false;
+        _tab.IsMediaPlaying = false;
+        _tab.MediaTitle = string.Empty;
+        _tab.MediaArtist = string.Empty;
+        _tab.Owner.NotifyTabMediaChanged();
     }
 
     private void OnWebMessageReceived(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
@@ -710,15 +1005,33 @@ public sealed class TabSession : IDisposable
         {
             using var document = JsonDocument.Parse(e.WebMessageAsJson);
             var root = document.RootElement;
-            if (root.ValueKind != JsonValueKind.Object
-                || !root.TryGetProperty("pb", out var pb)
-                || pb.GetString() != "accel"
-                || !root.TryGetProperty("action", out var actionElement))
+            if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("pb", out var pb))
             {
                 return;
             }
 
-            _tab.Owner.HandleAccelerator(actionElement.GetString());
+            switch (pb.GetString())
+            {
+                case "accel":
+                    if (root.TryGetProperty("action", out var actionElement))
+                    {
+                        _tab.Owner.HandleAccelerator(actionElement.GetString());
+                    }
+
+                    break;
+                case "media":
+                    if (_tab.IsHomeVisible || _tab.HasError)
+                    {
+                        return;
+                    }
+
+                    _tab.HasMedia = root.TryGetProperty("hasMedia", out var hm) && hm.ValueKind == JsonValueKind.True;
+                    _tab.IsMediaPlaying = root.TryGetProperty("playing", out var pl) && pl.ValueKind == JsonValueKind.True;
+                    _tab.MediaTitle = root.TryGetProperty("title", out var ti) ? ti.GetString() ?? string.Empty : string.Empty;
+                    _tab.MediaArtist = root.TryGetProperty("artist", out var ar) ? ar.GetString() ?? string.Empty : string.Empty;
+                    _tab.Owner.NotifyTabMediaChanged();
+                    break;
+            }
         }
         catch (JsonException)
         {
@@ -761,7 +1074,6 @@ public sealed class TabSession : IDisposable
 
             var script = BuildAcceleratorScript(_settings.Current.Behavior.ReopenClosedTabWithCtrlZ);
             _acceleratorScriptId = await _core.AddScriptToExecuteOnDocumentCreatedAsync(script);
-
             if (executeInCurrentDocument)
             {
                 await _core.ExecuteScriptAsync(script);
@@ -773,11 +1085,79 @@ public sealed class TabSession : IDisposable
         }
     }
 
-    private static string BuildAcceleratorScript(bool reopenWithCtrlZ)
+    private async Task InstallMediaScriptAsync(bool executeInCurrentDocument)
+    {
+        if (_core is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var script = BuildMediaScript();
+            await _core.AddScriptToExecuteOnDocumentCreatedAsync(script);
+            if (executeInCurrentDocument)
+            {
+                await _core.ExecuteScriptAsync(script);
+            }
+        }
+        catch (Exception ex)
+        {
+            _log.Warn($"Media script installation failed: {ex.Message}");
+        }
+    }
+
+    internal static string BuildMediaScript() => """
+        (() => {
+          if (window.__pbMediaInstalled) { window.__pbScanMedia && window.__pbScanMedia(); return; }
+          window.__pbMediaInstalled = true;
+          let last = '';
+          const isPlaying = (el) => !el.paused && !el.ended && el.readyState > 2;
+          const report = () => {
+            const all = Array.from(document.querySelectorAll('video,audio'));
+            const active = all.find(isPlaying) || all.find(e => e.currentTime > 0 || !e.paused) || all[0];
+            const hasMedia = all.length > 0;
+            let title = '';
+            let artist = '';
+            const meta = navigator.mediaSession && navigator.mediaSession.metadata;
+            if (meta) { title = meta.title || ''; artist = meta.artist || ''; }
+            if (!title && active) { title = active.currentSrc || active.src || document.title || location.hostname; }
+            if (!artist && active) { artist = document.title && document.title !== title ? document.title : location.hostname; }
+            const payload = { pb: 'media', hasMedia, playing: !!(active && isPlaying(active)), title, artist };
+            const key = JSON.stringify(payload);
+            if (key !== last && window.chrome && window.chrome.webview) {
+              last = key;
+              window.chrome.webview.postMessage(payload);
+            }
+          };
+          window.__pbScanMedia = report;
+          const attach = (el) => {
+            if (el.__pbMediaBound) { return; }
+            el.__pbMediaBound = true;
+            ['play','pause','ended','playing','loadedmetadata','emptied','volumechange'].forEach(n =>
+              el.addEventListener(n, () => setTimeout(report, 30), true));
+          };
+          const scan = () => {
+            document.querySelectorAll('video,audio').forEach(attach);
+            report();
+          };
+          scan();
+          try {
+            const obs = new MutationObserver(() => scan());
+            if (document.documentElement) {
+              obs.observe(document.documentElement, { childList: true, subtree: true });
+            }
+          } catch {}
+          setInterval(scan, 1600);
+        })();
+        """;
+
+    internal static string BuildAcceleratorScript(bool reopenWithCtrlZ)
     {
         var ctrlZ = reopenWithCtrlZ ? "true" : "false";
         return """
             (() => {
+              window.__pbReopenWithCtrlZ = __REOPEN_CTRLZ__;
               if (window.__pbAcceleratorsInstalled) { return; }
               window.__pbAcceleratorsInstalled = true;
 
@@ -786,6 +1166,16 @@ public sealed class TabSession : IDisposable
                 const tag = el.tagName.toLowerCase();
                 return tag === 'input' || tag === 'textarea' || tag === 'select' || el.isContentEditable === true;
               };
+              const post = (action) => {
+                if (window.chrome && window.chrome.webview) {
+                  window.chrome.webview.postMessage({ pb: 'accel', action });
+                }
+              };
+
+              window.addEventListener('mousedown', (event) => {
+                if (event.button === 3) { event.preventDefault(); post('back'); }
+                else if (event.button === 4) { event.preventDefault(); post('forward'); }
+              }, true);
 
               window.addEventListener('keydown', (event) => {
                 if (event.defaultPrevented || !window.chrome || !window.chrome.webview) { return; }
@@ -795,17 +1185,22 @@ public sealed class TabSession : IDisposable
                 const shift = event.shiftKey;
                 const alt = event.altKey;
                 const meta = event.metaKey;
-                const reopenWithCtrlZ = __REOPEN_CTRLZ__;
+                const reopenWithCtrlZ = window.__pbReopenWithCtrlZ === true;
                 let action = null;
 
                 if (ctrl && alt && !meta) {
-                  if (code === 'KeyS') { action = 'toggle-sidebar'; }
+                  if (code === 'KeyS') { action = 'toggle-placement'; }
                 } else if (ctrl && !alt && !meta) {
                   if (code === 'KeyT') { action = shift ? 'reopen-tab' : 'new-tab'; }
+                  else if (code === 'KeyN' && shift) { action = 'new-private-tab'; }
                   else if (code === 'KeyW') { action = 'close-tab'; }
                   else if (code === 'KeyL') { action = 'focus-address'; }
                   else if (code === 'KeyR') { action = shift ? 'hard-reload' : 'reload'; }
                   else if (code === 'KeyI' && shift) { action = 'devtools'; }
+                  else if (code === 'KeyF') { action = 'find'; }
+                  else if (code === 'KeyJ') { action = 'downloads'; }
+                  else if (code === 'KeyH') { action = 'history'; }
+                  else if (code === 'KeyD') { action = 'bookmark-toggle'; }
                   else if (code === 'KeyZ' && !shift && reopenWithCtrlZ && !isEditable(event.target)) { action = 'reopen-tab'; }
                   else if (code === 'Tab') { action = shift ? 'prev-tab' : 'next-tab'; }
                   else if (code === 'Comma') { action = 'settings'; }
@@ -816,19 +1211,21 @@ public sealed class TabSession : IDisposable
                 } else if (!ctrl && !alt && !meta) {
                   if (code === 'F5') { action = shift ? 'hard-reload' : 'reload'; }
                   else if (code === 'F12') { action = 'devtools'; }
+                  else if (code === 'F3') { action = shift ? 'find-prev' : 'find-next'; }
+                  else if (code === 'Escape') { action = 'find-close'; }
                 }
 
                 if (action) {
                   event.preventDefault();
                   event.stopPropagation();
-                  window.chrome.webview.postMessage({ pb: 'accel', action: action });
+                  post(action);
                 }
               }, true);
             })();
             """.Replace("__REOPEN_CTRLZ__", ctrlZ, StringComparison.Ordinal);
     }
 
-    private static bool IsWebUrl(string? url) =>
+    internal static bool IsWebUrl(string? url) =>
         !string.IsNullOrWhiteSpace(url)
         && (url.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
             || url.StartsWith("http://", StringComparison.OrdinalIgnoreCase));
@@ -841,7 +1238,6 @@ public sealed class TabSession : IDisposable
         }
 
         _disposed = true;
-
         try
         {
             DetachCoreEvents();
@@ -870,5 +1266,10 @@ public sealed class TabSession : IDisposable
         }
 
         _core = null;
+        if (_hasPrivateLease)
+        {
+            _hasPrivateLease = false;
+            _environments.ReleasePrivateEnvironment(_profileId, _privateSessionKey);
+        }
     }
 }

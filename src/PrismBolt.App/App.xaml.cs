@@ -5,13 +5,21 @@ using PrismBolt.App.Services;
 using PrismBolt.App.ViewModels;
 using PrismBolt.App.Views;
 using PrismBolt.Core.Services;
-using PrismBolt.Data;
 
 namespace PrismBolt.App;
 
 public partial class App : Application
 {
+    private readonly List<IReadOnlyList<string>> _pendingArguments = new();
+
     private FileLogger? _log;
+    private SingleInstanceService? _singleInstance;
+    private MainWindow? _main;
+    private bool _mainReady;
+    private EventHandler? _processExitHandler;
+    private int _uiErrorCount;
+    private int _uiErrorDialogCount;
+    private bool _uiErrorDialogScheduled;
 
     public static IServiceProvider Services { get; private set; } = null!;
 
@@ -23,30 +31,73 @@ public partial class App : Application
         AppDomain.CurrentDomain.UnhandledException += OnDomainUnhandledException;
         TaskScheduler.UnobservedTaskException += OnUnobservedTaskException;
 
+        // OnExit does not run when the message loop is torn down by other paths, so this
+        // signal distinguishes a clean process exit from a hard termination in the log.
+        _processExitHandler = (_, _) => _log?.Info("Process exit signal received");
+        AppDomain.CurrentDomain.ProcessExit += _processExitHandler;
+
+        AppPaths paths;
         try
         {
-            var paths = new AppPaths();
+            paths = new AppPaths();
             paths.EnsureCreated();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(
+                $"PrismBolt could not prepare its data folder.\n\n{ex.Message}",
+                "PrismBolt",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+            Shutdown(1);
+            return;
+        }
 
+        // The single-instance gate runs before any database or WebView2 environment is created.
+        // A second launch forwards its arguments to the primary process and exits immediately.
+        _singleInstance = new SingleInstanceService(paths.DataRoot);
+        if (!_singleInstance.TryAcquirePrimary())
+        {
+            try
+            {
+                if (e.Args.Length > 0)
+                {
+                    // The send must finish before this process exits; the pipe write is async,
+                    // and Shutdown() would otherwise tear the client down mid-connect.
+                    SingleInstanceService.SendArgumentsAsync(paths.DataRoot, e.Args)
+                        .GetAwaiter()
+                        .GetResult();
+                }
+            }
+            finally
+            {
+                _singleInstance.Dispose();
+                _singleInstance = null;
+            }
+
+            Shutdown(0);
+            return;
+        }
+
+        _singleInstance.ArgumentsReceived += OnArgumentsReceived;
+
+        try
+        {
             var services = new ServiceCollection();
             services.AddSingleton(paths);
             services.AddSingleton<FileLogger>();
             services.AddSingleton<ProfileService>();
             services.AddSingleton<SettingsService>();
+            services.AddSingleton<ProfileDataService>();
             services.AddSingleton(_ => new ThemeService(this));
-            services.AddSingleton(sp =>
-            {
-                var p = sp.GetRequiredService<AppPaths>();
-                var profiles = sp.GetRequiredService<ProfileService>();
-                return new BrowserDatabase(p.BrowserDatabaseFile(profiles.ActiveProfileId));
-            });
-            services.AddSingleton<HistoryRepository>();
-            services.AddSingleton<ClosedTabRepository>();
             services.AddSingleton<WebViewEnvironmentService>();
             services.AddSingleton<FaviconCacheService>();
+            services.AddSingleton<LiveFeedService>();
+            services.AddSingleton<PowerKeepAwakeService>();
             services.AddSingleton<MainViewModel>();
             services.AddTransient<SettingsViewModel>();
             services.AddTransient<SettingsWindow>();
+            services.AddTransient<CompactWindow>();
             services.AddSingleton<MainWindow>();
 
             Services = services.BuildServiceProvider();
@@ -59,12 +110,24 @@ public partial class App : Application
             var settings = Services.GetRequiredService<SettingsService>();
             theme.Apply(settings.Current);
 
+            // Remove private-session leftovers from a previous run before tabs can open.
+            var environments = Services.GetRequiredService<WebViewEnvironmentService>();
+            environments.CleanupStalePrivateData();
+
             var window = Services.GetRequiredService<MainWindow>();
+            _main = window;
             MainWindow = window;
             window.Show();
             theme.NotifyMainWindowReady();
+            _mainReady = true;
 
-            var environments = Services.GetRequiredService<WebViewEnvironmentService>();
+            if (e.Args.Length > 0)
+            {
+                _ = window.HandleForwardedArguments(e.Args);
+            }
+
+            FlushPendingArguments();
+
             var available = environments.IsRuntimeAvailable;
             _log.Info($"Main window shown; WebView2 runtime available: {available} ({environments.RuntimeVersion ?? "not found"})");
         }
@@ -80,13 +143,54 @@ public partial class App : Application
         }
     }
 
+    private void OnArgumentsReceived(object? sender, IReadOnlyList<string> args) =>
+        Dispatcher.BeginInvoke(new Action(() => DispatchArguments(args)));
+
+    private void DispatchArguments(IReadOnlyList<string> args)
+    {
+        if (_mainReady && _main is not null)
+        {
+            _ = _main.HandleForwardedArguments(args);
+            return;
+        }
+
+        _pendingArguments.Add(args);
+    }
+
+    private void FlushPendingArguments()
+    {
+        if (!_mainReady || _main is null || _pendingArguments.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var args in _pendingArguments)
+        {
+            _ = _main.HandleForwardedArguments(args);
+        }
+
+        _pendingArguments.Clear();
+    }
+
     protected override void OnExit(ExitEventArgs e)
     {
         DispatcherUnhandledException -= OnDispatcherUnhandledException;
         AppDomain.CurrentDomain.UnhandledException -= OnDomainUnhandledException;
         TaskScheduler.UnobservedTaskException -= OnUnobservedTaskException;
+        if (_processExitHandler is not null)
+        {
+            AppDomain.CurrentDomain.ProcessExit -= _processExitHandler;
+            _processExitHandler = null;
+        }
 
         _log?.Info($"PrismBolt exiting (code {e.ApplicationExitCode})");
+
+        if (_singleInstance is not null)
+        {
+            _singleInstance.ArgumentsReceived -= OnArgumentsReceived;
+            _singleInstance.Dispose();
+            _singleInstance = null;
+        }
 
         if (Services is IDisposable disposable)
         {
@@ -105,21 +209,38 @@ public partial class App : Application
 
     private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
-        _log?.Exception("Unhandled UI exception", e.Exception);
+        // A synchronous modal here re-enters the dispatcher while layout is still failing,
+        // which can nest dialogs and end in a stack overflow. Defer and cap the reporting.
         e.Handled = true;
+        _uiErrorCount++;
+        if (_uiErrorCount <= 10 || _uiErrorCount % 100 == 0)
+        {
+            _log?.Exception($"Unhandled UI exception #{_uiErrorCount}", e.Exception);
+        }
 
-        try
+        if (_uiErrorDialogScheduled || _uiErrorDialogCount >= 3)
         {
-            MessageBox.Show(
-                $"Something went wrong in the interface, but PrismBolt is still running.\n\n{e.Exception.Message}\n\nDetails were written to the local log.",
-                "PrismBolt",
-                MessageBoxButton.OK,
-                MessageBoxImage.Warning);
+            return;
         }
-        catch
+
+        _uiErrorDialogScheduled = true;
+        Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(() =>
         {
-            // Never let error reporting crash the app.
-        }
+            _uiErrorDialogScheduled = false;
+            _uiErrorDialogCount++;
+            try
+            {
+                MessageBox.Show(
+                    $"Something went wrong in the interface, but PrismBolt is still running.\n\n{e.Exception.Message}\n\nDetails were written to the local log.",
+                    "PrismBolt",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+            }
+            catch
+            {
+                // Never let error reporting crash the app.
+            }
+        }));
     }
 
     private void OnDomainUnhandledException(object sender, UnhandledExceptionEventArgs e)

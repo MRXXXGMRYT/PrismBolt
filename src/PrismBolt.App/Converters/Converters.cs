@@ -1,5 +1,6 @@
 ﻿using System.Globalization;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Media;
 
@@ -109,6 +110,34 @@ public sealed class HostDisplayConverter : IValueConverter
         throw new NotSupportedException();
 }
 
+/// <summary>Hex background color â†’ black or white foreground brush for readable contrast.</summary>
+public sealed class ContrastForegroundConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+    {
+        try
+        {
+            if (value is string text && !string.IsNullOrWhiteSpace(text)
+                && ColorConverter.ConvertFromString(text.Trim()) is Color color)
+            {
+                var luminance = (0.2126 * color.R + 0.7152 * color.G + 0.0722 * color.B) / 255d;
+                return luminance > 0.6 ? Brushes.Black : Brushes.White;
+            }
+        }
+        catch (FormatException)
+        {
+        }
+        catch (NotSupportedException)
+        {
+        }
+
+        return Brushes.White;
+    }
+
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+}
+
 /// <summary>Title or URL â†’ a single display letter for favicon fallbacks.</summary>
 public sealed class SiteLetterConverter : IValueConverter
 {
@@ -154,6 +183,16 @@ public sealed class EmptyStringToVisibilityConverter : IValueConverter
         throw new NotSupportedException();
 }
 
+/// <summary>True when the bound value's string form matches the converter parameter.</summary>
+public sealed class EqualsToBoolConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture) =>
+        string.Equals(value?.ToString(), parameter?.ToString(), StringComparison.OrdinalIgnoreCase);
+
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+}
+
 public sealed class BoolToVisibilityConverter : IValueConverter
 {
     public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
@@ -169,4 +208,24 @@ public sealed class BoolToVisibilityConverter : IValueConverter
 
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) =>
         value is Visibility.Visible;
+}
+
+/// <summary>
+/// Picks a tab or group-header template for the mixed tab strip. Side and top layouts
+/// each get their own selector instance with the matching templates.
+/// </summary>
+public sealed class TabStripTemplateSelector : DataTemplateSelector
+{
+    public DataTemplate? TabTemplate { get; set; }
+    public DataTemplate? GroupTemplate { get; set; }
+
+    public override DataTemplate? SelectTemplate(object item, DependencyObject container)
+    {
+        return item switch
+        {
+            PrismBolt.App.ViewModels.TabGroupViewModel => GroupTemplate ?? base.SelectTemplate(item, container),
+            PrismBolt.App.ViewModels.TabViewModel => TabTemplate ?? base.SelectTemplate(item, container),
+            _ => base.SelectTemplate(item, container),
+        };
+    }
 }

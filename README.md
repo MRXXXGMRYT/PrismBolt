@@ -2,7 +2,7 @@
 
 A fast, lightweight, privacy-first Windows desktop browser built with C#, .NET 10, WPF, and Microsoft Edge WebView2.
 
-**Status:** Milestone 1 (foundation and core shell) in progress. See [docs/PLAN.md](docs/PLAN.md) for the full v1.0.0 scope, confirmed decisions, and milestone tracking.
+**Status:** Milestone 2 (spaces, profiles, tab organization, and window features) complete and verified; Milestone 3 in progress. See [docs/PLAN.md](docs/PLAN.md) for the full v1.0.0 scope and [docs/M2_FIX_VERIFICATION.md](docs/M2_FIX_VERIFICATION.md) for the M2 verification report.
 
 ## Requirements
 
@@ -44,6 +44,17 @@ dotnet test tests/PrismBolt.Tests/PrismBolt.Tests.csproj -c Debug
 - WebView2 tabs with URL/search address bar, HTTPS-first navigation, back/forward/reload, strict tracking prevention, history recording, reopen-closed-tab stack.
 - Home surface with toggleable wallpaper, search, clock, recently visited, and frequently visited.
 - Appearance settings: dark/light/system, accent color, bundled fonts, Windows 11 Mica/Acrylic with solid-surface fallback on Windows 10.
+
+## Milestone 2 highlights
+
+- Profiles with isolated WebView2 data, per-profile history/settings, and safe profile switching.
+- Spaces with per-space tabs, pins, and groups; collapsible tab groups that restore the active tab on expand.
+- Pin folders with nested links, live feeds, unread badges; bookmarks; history search; downloads panel; find on page.
+- Split view with active/split panes, pane-specific retry/home, and swap panes.
+- Private tabs with shared-ephemeral or per-tab isolated profiles; no history or password-save leakage.
+- Tab sleep, configurable idle auto-close, keep site awake, and the What's Playing panel.
+- Compact window for external links, single-instance URL forwarding, mouse back/forward buttons, and the Quick Import wizard for bookmarks/history.
+- Responsive toolbar density, accessible dialogs with safe destructive defaults, and the "no tabs on startup" rule preserved.
 
 ## Keyboard shortcuts (Milestone 1)
 
